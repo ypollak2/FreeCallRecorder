@@ -60,19 +60,24 @@ let strings: [String: Any] = {
     return [:]
 }()
 
-let languageCodes = ["en", "he", "hi", "fr", "es", "it", "ar"]
+// The supported languages, in menu order, come from the strings file itself, so adding a
+// language is a data change. The fallback only matters if that file is missing.
+let languageCodes: [String] = (strings["_order"] as? [String]) ?? ["en"]
 
+/// A language setting's code. call_language may also be "auto", and is by default.
 func setting(_ key: String) -> String {
+    let fallback = key == "call_language" ? "auto" : "en"
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: settingsFile)),
           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let v = obj[key] as? String, languageCodes.contains(v) else { return "en" }
+          let v = obj[key] as? String, languageCodes.contains(v) else { return fallback }
     return v
 }
 
 /// Hebrew and Arabic menus run right to left: items align right, the submenu arrow flips,
 /// and mixed text like "יציאה מ-FreeCallRecorder" keeps its word order.
 func interfaceDirection() -> NSUserInterfaceLayoutDirection {
-    ["he", "ar"].contains(setting("interface_language")) ? .rightToLeft : .leftToRight
+    let langs = strings["_languages"] as? [String: [String: Any]]
+    return (langs?[setting("interface_language")]?["rtl"] as? Bool ?? false) ? .rightToLeft : .leftToRight
 }
 
 func nativeName(_ code: String) -> String {
@@ -242,6 +247,9 @@ class App: NSObject, NSApplicationDelegate {
                                  action: #selector(pickSummaryLanguage(_:))))
         sub.addItem(languageMenu(tr("interface_language"), key: "interface_language",
                                  action: #selector(pickInterfaceLanguage(_:))))
+        sub.addItem(.separator())
+        sub.addItem(languageMenu(tr("call_language"), key: "call_language",
+                                 action: #selector(pickCallLanguage(_:)), withAuto: true))
         settings.submenu = sub
         m.addItem(settings)
         m.addItem(.separator())
@@ -272,11 +280,20 @@ class App: NSObject, NSApplicationDelegate {
     }
 
     /// A submenu listing the languages by their own names, with the current one ticked.
-    func languageMenu(_ title: String, key: String, action: Selector) -> NSMenuItem {
+    func languageMenu(_ title: String, key: String, action: Selector,
+                      withAuto: Bool = false) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         let menu = NSMenu()
         menu.userInterfaceLayoutDirection = interfaceDirection()
         let current = setting(key)
+        if withAuto {
+            let a = NSMenuItem(title: tr("auto"), action: action, keyEquivalent: "")
+            a.target = self
+            a.representedObject = "auto"
+            a.state = current == "auto" ? .on : .off
+            menu.addItem(a)
+            menu.addItem(.separator())
+        }
         for code in languageCodes {
             let i = NSMenuItem(title: nativeName(code), action: action, keyEquivalent: "")
             i.target = self
@@ -292,6 +309,11 @@ class App: NSObject, NSApplicationDelegate {
     @objc func pickSummaryLanguage(_ sender: NSMenuItem) {
         guard let code = sender.representedObject as? String else { return }
         sh([callrec, "settings", "summary-language", code])
+    }
+
+    @objc func pickCallLanguage(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String else { return }
+        sh([callrec, "settings", "call-language", code])
     }
 
     @objc func pickInterfaceLanguage(_ sender: NSMenuItem) {

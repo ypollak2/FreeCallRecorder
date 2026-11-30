@@ -220,6 +220,8 @@ transcribe)
   echo $$ > "$MARKER"
   trap 'rm -f "$MARKER"' EXIT INT TERM
 
+  # Call language from settings (or CALLREC_CALL_LANG): "auto" lets whisper decide.
+  CALL_LANG="${CALLREC_CALL_LANG:-$("$PY" "$SETTINGS" call-language-code 2>/dev/null || echo auto)}"
   ARGS=()
   for track in me them room; do
     audio="$CALLDIR/$track.m4a"
@@ -233,21 +235,35 @@ transcribe)
     whisper-cli -m "$MODEL" --vad -vm "$VAD_MODEL" \
       -f "$wav" -l auto -oj -of "$CALLDIR/$track" >/dev/null 2>&1 \
       || die "whisper-cli failed on $track"
-    # ponytail: whisper routinely detects spoken Hindi as Urdu (same spoken language, two
-    # scripts) and then writes it in Arabic script. Urdu is not a language callrec is set up
-    # for, so take that detection as Hindi and redo the track. CALLREC_URDU_AS_HINDI=0 keeps Urdu.
-    if [ "${CALLREC_URDU_AS_HINDI:-1}" = 1 ] && [ "$("$PY" -c 'import json,sys
+    # ponytail: two cases where whisper's own detection is overruled, both by redoing the
+    # track with a forced language into a side file -- if the redo fails, the first pass is
+    # still a usable transcript, so it is kept rather than losing the call.
+    #  1. The user set a call language (Settings > Call language, for languages whisper
+    #     mis-detects: Bengali is heard as Hindi). A side detected as neither English nor
+    #     that language is redone in it.
+    #  2. Otherwise, whisper routinely hears spoken Hindi as Urdu (same spoken language,
+    #     two scripts) and writes Arabic script; that is redone as Hindi.
+    #     CALLREC_URDU_AS_HINDI=0 keeps Urdu.
+    DETECTED="$("$PY" -c 'import json,sys
 print((json.load(open(sys.argv[1], encoding="utf-8", errors="replace")).get("result") or {}).get("language", ""))' \
-        "$CALLDIR/$track.json" 2>/dev/null)" = ur ]; then
-      echo "$track detected as Urdu — redoing it as Hindi" >&2
-      # Into a side file: if the redo fails, the Urdu pass is still a usable transcript.
+      "$CALLDIR/$track.json" 2>/dev/null || true)"
+    REDO=""
+    if [ "$CALL_LANG" != auto ]; then
+      if [ -n "$DETECTED" ] && [ "$DETECTED" != en ] && [ "$DETECTED" != "$CALL_LANG" ]; then
+        REDO="$CALL_LANG"
+      fi
+    elif [ "${CALLREC_URDU_AS_HINDI:-1}" = 1 ] && [ "$DETECTED" = ur ]; then
+      REDO=hi
+    fi
+    if [ -n "$REDO" ]; then
+      echo "$track detected as $DETECTED — redoing it as $REDO" >&2
       if whisper-cli -m "$MODEL" --vad -vm "$VAD_MODEL" \
-           -f "$wav" -l hi -oj -of "$CALLDIR/$track.hi" >/dev/null 2>&1 \
-         && [ -s "$CALLDIR/$track.hi.json" ]; then
-        mv "$CALLDIR/$track.hi.json" "$CALLDIR/$track.json"
+           -f "$wav" -l "$REDO" -oj -of "$CALLDIR/$track.$REDO" >/dev/null 2>&1 \
+         && [ -s "$CALLDIR/$track.$REDO.json" ]; then
+        mv "$CALLDIR/$track.$REDO.json" "$CALLDIR/$track.json"
       else
-        rm -f "$CALLDIR/$track.hi.json"
-        echo "Hindi redo failed on $track — keeping the Urdu transcript" >&2
+        rm -f "$CALLDIR/$track.$REDO.json"
+        echo "redo as $REDO failed on $track — keeping the $DETECTED transcript" >&2
       fi
     fi
     rm -f "$wav"
@@ -372,12 +388,13 @@ settings)
   #   callrec settings                          show both
   #   callrec settings summary-language he      code, English or native name
   #   callrec settings interface-language French
+  #   callrec settings call-language bn         or "auto" (default): whisper detects it
   case "${2:-}" in
     "") exec "$PY" "$SETTINGS" show ;;
-    summary-language|interface-language)
+    summary-language|interface-language|call-language)
       [ -n "${3:-}" ] || die "usage: callrec settings $2 <language>"
       exec "$PY" "$SETTINGS" set "$2" "$3" ;;
-    *) die "usage: callrec settings [summary-language|interface-language <language>]" ;;
+    *) die "usage: callrec settings [summary-language|interface-language|call-language <language>]" ;;
   esac
   ;;
 
@@ -530,7 +547,7 @@ usage:
   callrec transcribe <dir>     re-transcribe an existing call folder
   callrec analyze <dir>        classify, then points, action items, sentiment (Claude)
   callrec pdf <dir>            render analysis.md as analysis.pdf (offline)
-  callrec settings [key value] summary-language / interface-language (en he hi fr es it ar)
+  callrec settings [key value] summary-language / interface-language / call-language
   callrec status               recording? is the output device stuck?
   callrec fix-audio            recover after a crash (restores output device)
   callrec index                rebuild ~/Calls/INDEX.md

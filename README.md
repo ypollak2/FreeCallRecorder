@@ -11,7 +11,7 @@ No bot joins the meeting. No subscription. Your audio never leaves your computer
 
 [![macOS](https://img.shields.io/badge/macOS-13%2B-1d1d1f?logo=apple&logoColor=white)](#install)
 [![Transcription](https://img.shields.io/badge/transcription-on--device-34c759)](#privacy)
-[![Languages](https://img.shields.io/badge/languages-7-0a84ff)](#languages)
+[![Languages](https://img.shields.io/badge/languages-27-0a84ff)](#languages)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff9f0a)](LICENSE)
 
 [Install](#install) · [Use](#use) · [The summary](#the-summary) · [Languages](#languages) ·
@@ -49,7 +49,7 @@ are worth more than your summary of them.
 |---|---|
 | 🎙️ **Both sides, separately** | Your mic and the other side are recorded as two tracks, so the transcript says who spoke: `Me:` / `Them:`. |
 | 🔒 **On-device transcription** | [whisper.cpp](https://github.com/ggerganov/whisper.cpp) on Apple Silicon (Metal). No audio is uploaded, ever. |
-| 🌍 **7 languages, auto-detected** | English, Hebrew, Hindi, French, Spanish, Italian, Arabic. No setting needed per call. |
+| 🌍 **27 languages, auto-detected** | From English, Hebrew and Arabic to Chinese, Japanese and Hindi. No setting needed per call. |
 | 📄 **Summary PDF** | Primary points, an action-items table (owner, task, deadline, agreed?) and sentiment, plus sections that fit the kind of call. |
 | 🗂️ **Your files, plain text** | One folder per call, an index, and the transcript as text you can grep. |
 | 🖱️ **One-click menu bar app** | Click to record, click to stop. Settings for the summary language and the app's language. |
@@ -139,14 +139,28 @@ an absent summary is honest, an invented one is not.
 
 ## Languages
 
-| | Setting | Choices |
-|---|---|---|
-| **Call language** | detected automatically, per side | English, עברית, हिन्दी, Français, Español, Italiano, العربية |
-| **Summary language** | *Settings › Summary language*, or `callrec settings summary-language …` | the same seven |
-| **App language** | *Settings › Interface language*, or `callrec settings interface-language …` | the same seven |
+English · עברית · हिन्दी · Français · Español · Italiano · العربية · 中文 · 日本語 · 한국어 ·
+Deutsch · Português · Русский · Türkçe · Nederlands · Polski · Українська · Tiếng Việt ·
+Bahasa Indonesia · ไทย · বাংলা · தமிழ் · Svenska · Ελληνικά · Čeština · Română · Magyar
 
-A Hebrew call can come with an English summary, or the other way round. Quotes keep the
-speaker's original words, with a translation. Hebrew and Arabic PDFs run right to left.
+| | Setting | Default |
+|---|---|---|
+| **Call language** | *Settings › Call language*, or `callrec settings call-language …` | **Automatic**: detected per side |
+| **Summary language** | *Settings › Summary language*, or `callrec settings summary-language …` | English |
+| **App language** | *Settings › Interface language*, or `callrec settings interface-language …` | English |
+
+Each side of the call is transcribed in the language it was spoken in, and every one of the
+27 is tested with a real voice. A Hebrew call can come with an English summary, or the other
+way round. Quotes keep the speaker's original words, with a translation. Hebrew and Arabic
+run right to left in both the PDF and the menus.
+
+Leave **Call language** on *Automatic* unless whisper gets your language wrong. Set it, and
+any side detected as neither English nor that language is transcribed again in it. That is
+needed for **Bengali**, which whisper otherwise hears as Hindi. Tamil and Bengali
+transcripts have more spelling errors than the others.
+
+The translations of the app and PDF were written and reviewed by AI models, not native
+speakers. Corrections are welcome.
 
 ## Privacy
 
@@ -215,6 +229,7 @@ System audio only reaches BlackHole while your output is the **Call Capture** de
 | `CALLREC_NO_ANALYZE=1` | No automatic summaries; nothing leaves your Mac unless you run `callrec analyze` |
 | `CALLREC_NO_PDF=1` | Summaries as Markdown only |
 | `CALLREC_ANALYSIS_LANG=…` | Summary language for this run, overriding the setting (any language name) |
+| `CALLREC_CALL_LANG=…` | Call language for this run (a code such as `bn`, or `auto`), overriding the setting |
 | `CALLREC_URDU_AS_HINDI=0` | Keep whisper's Urdu detection, rather than redoing it as Hindi |
 | `CALLREC_PDF_BROWSER=…` | Path to the browser that prints the PDF |
 | `CALLREC_DIR=…` | Where calls are stored (default `~/Calls`) |
@@ -231,7 +246,7 @@ bin/merge-tracks.py            two track transcripts → one labelled transcript
 bin/analyze-call.py            classify a call, write its summary
 bin/render-pdf.py              summary → styled PDF
 bin/callrec-settings.py        summary / interface language settings
-bin/callrec-strings.json       every interface and PDF string, in 7 languages
+bin/callrec-strings.json       every interface and PDF string, in 27 languages
 bin/clean-gist.py              one clean index line out of a chatty local model
 app/CallRecBar.swift           the menu bar app: one file, swiftc, no Xcode
 audio/*.swift                  the Call Capture device, output switching, volume
@@ -241,7 +256,7 @@ docs/BUILD-PROMPT.md           a spec detailed enough to rebuild it from scratch
 tests/run-all.sh               unit, end-to-end (real whisper) and hardware tests
 ```
 
-The end-to-end tests make speech with macOS `say`, in all seven languages, and run real
+The end-to-end tests make speech with macOS `say`, in all 27 languages, and run real
 ffmpeg and whisper.cpp on it, so no live call is needed. No test ever sends a transcript
 anywhere.
 

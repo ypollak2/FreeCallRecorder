@@ -24,8 +24,8 @@ def load(name, file):
 cs = load("callrec_settings", "callrec-settings.py")
 rp = load("render_pdf", "render-pdf.py")
 ac = load("analyze_call", "analyze-call.py")
-LANGS = ["en", "he", "hi", "fr", "es", "it", "ar"]
 STRINGS = json.load(open(os.path.join(BIN, "callrec-strings.json"), encoding="utf-8"))
+LANGS = STRINGS["_order"]
 
 
 class SettingsTest(unittest.TestCase):
@@ -83,9 +83,23 @@ class SettingsTest(unittest.TestCase):
         os.environ["CALLREC_ANALYSIS_LANG"] = "French"
         self.assertEqual(cs.summary_code(), "fr")
 
+    def test_call_language_defaults_to_auto_and_accepts_auto(self):
+        self.assertEqual(cs.get("call-language"), "auto")
+        self.assertEqual(cs.set_value("call-language", "বাংলা"), "bn")
+        self.assertEqual(cs.get("call-language"), "bn")
+        self.assertEqual(cs.set_value("call-language", "AUTO"), "auto")
+        self.assertEqual(cs.get("call-language"), "auto")
+        with self.assertRaises(SystemExit):
+            cs.set_value("call-language", "Klingon")
+        with self.assertRaises(SystemExit):
+            cs.set_value("summary-language", "auto")       # only the call language has auto
+        with open(os.path.join(self.dir, "settings.json"), "w") as f:
+            f.write('{"call_language": 3}')
+        self.assertEqual(cs.get("call-language"), "auto")
+
     def test_ui_string_follows_interface_language_with_substitution(self):
         cs.set_value("interface-language", "he")
-        self.assertEqual(cs.ui("notif_body", n=12), "12 קטעים · לחיצה ימנית על הנקודה לפתיחת הסיכום")
+        self.assertEqual(cs.ui("notif_body", n=12), "קטעים: 12 · לחיצה ימנית על הנקודה לפתיחת הסיכום")
         self.assertEqual(cs.ui("no_such_key"), "no_such_key")
 
     def test_cli_round_trip(self):
@@ -108,7 +122,15 @@ class TranslationTableTest(unittest.TestCase):
                 if k != "_languages":
                     yield from self.leaves(v, f"{path}/{k}")
 
-    def test_every_string_exists_in_all_seven_languages(self):
+    def test_language_list_is_consistent(self):
+        self.assertEqual(len(LANGS), 27)
+        self.assertEqual(len(set(LANGS)), len(LANGS))
+        self.assertEqual(set(LANGS), set(STRINGS["_languages"]))
+        for code in LANGS:
+            names = STRINGS["_languages"][code]
+            self.assertTrue(names["english"] and names["native"], code)
+
+    def test_every_string_exists_in_all_languages(self):
         count = 0
         for path, table in self.leaves(STRINGS):
             count += 1

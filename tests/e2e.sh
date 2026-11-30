@@ -161,6 +161,42 @@ LANGS
 fi
 
 # ---------------------------------------------------------------------------
+if t "auto language: 19 more languages, detected and transcribed"; then
+  # Same check for the languages added after the first seven. Bengali is not here: whisper
+  # turbo hears it as Hindi, see the Bengali test below.
+  while IFS='|' read -r LANG VOICE SAY WORD; do
+    D="$(make_call "2026-08-14_1310-lang-$LANG" room)"
+    speak "$D/room.m4a" 0 "$VOICE" "$SAY"
+    "$CALLREC" transcribe "$D" >/dev/null 2>&1
+    GOT="$(/usr/bin/python3 -c 'import json,sys;print((json.load(open(sys.argv[1], encoding="utf-8")).get("languages") or {}).get("room",""))' "$D/meta.json")"
+    TXT="$(cat "$D/transcript.txt" 2>/dev/null)"
+    echo "      | $LANG → $GOT: $TXT"
+    assert_eq "$GOT" "$LANG" "$LANG detected as $LANG"
+    assert_contains "$TXT" "$WORD" "$LANG transcript keeps '$WORD'"
+  done <<'LANGS'
+zh|Tingting|大家好。我想谈谈下个季度的预算。|季度
+ja|Kyoko|皆さん、こんにちは。来期の予算について話したいと思います。|予算
+ko|Yuna|안녕하세요 여러분. 다음 분기 예산에 대해 이야기하고 싶습니다.|예산
+de|Anna|Hallo zusammen. Ich möchte über das Budget für das nächste Quartal sprechen.|Quartal
+pt|Luciana|Olá a todos. Quero falar sobre o orçamento do próximo trimestre.|orçamento
+ru|Milena|Всем привет. Я хочу поговорить о бюджете на следующий квартал.|квартал
+tr|Yelda|Herkese merhaba. Gelecek çeyreğin bütçesi hakkında konuşmak istiyorum.|bütçe
+nl|Xander|Hallo allemaal. Ik wil het hebben over het budget voor het volgende kwartaal.|kwartaal
+pl|Zosia|Cześć wszystkim. Chcę porozmawiać o budżecie na następny kwartał.|kwartał
+uk|Lesya|Всім привіт. Я хочу поговорити про бюджет на наступний квартал.|наступний
+vi|Linh|Xin chào mọi người. Tôi muốn nói về ngân sách của quý tới.|ngân sách
+id|Damayanti|Halo semuanya. Saya ingin membahas anggaran untuk kuartal berikutnya.|anggaran
+th|Kanya|สวัสดีทุกคน ฉันอยากพูดถึงงบประมาณของไตรมาสหน้า|งบประมาณ
+ta|Vani|அனைவருக்கும் வணக்கம். அடுத்த காலாண்டின் பட்ஜெட் பற்றி பேச விரும்புகிறேன்.|காலாண்டின்
+sv|Alva|Hej allihop. Jag vill prata om budgeten för nästa kvartal.|kvartal
+el|Melina|Γεια σας σε όλους. Θέλω να μιλήσω για τον προϋπολογισμό του επόμενου τριμήνου.|προϋπολογισμό
+cs|Zuzana|Ahoj všichni. Chci mluvit o rozpočtu na příští čtvrtletí.|rozpočtu
+ro|Ioana|Bună tuturor. Vreau să vorbesc despre bugetul pentru trimestrul următor.|bugetul
+hu|Tünde|Sziasztok. A következő negyedév költségvetéséről szeretnék beszélni.|költségvetés
+LANGS
+fi
+
+# ---------------------------------------------------------------------------
 if t "auto language: a track detected as Urdu is redone as Hindi"; then
   # whisper hears Hindi as Urdu often enough to matter, and then writes Arabic script.
   # A stand-in whisper-cli reports Urdu on auto-detect, so the redo path runs for real.
@@ -171,7 +207,7 @@ lang=auto; of=""
 while [ $# -gt 0 ]; do case "$1" in -l) lang="$2"; shift ;; -of) of="$2"; shift ;; esac; shift; done
 echo "$lang" >> "$(dirname "$of")/whisper-calls.log"
 [ "$lang" = hi ] && [ "${WHISPER_SHIM_FAIL_HI:-0}" = 1 ] && exit 1
-[ "$lang" = auto ] && det=ur || det="$lang"
+[ "$lang" = auto ] && det="${WHISPER_SHIM_DETECT:-ur}" || det="$lang"
 printf '{"result":{"language":"%s"},"transcription":[{"offsets":{"from":0,"to":3000},"text":" नमस्ते सबको"}]}' "$det" > "$of.json"
 SH
   chmod +x "$SHIM/whisper-cli"
@@ -235,6 +271,52 @@ sys.exit(0 if m.find_browser() else 1)' "$(dirname "$CALLREC")/render-pdf.py"; t
     "$CALLREC" pdf "$D2" >/dev/null 2>&1
     assert_no_file "$D2/analysis.pdf" "no analysis.md, no PDF"
   fi
+fi
+
+# ---------------------------------------------------------------------------
+if t "call language: a mis-detected side is redone in the set language"; then
+  # Stand-in whisper: "auto" reports WHISPER_SHIM_DETECT, a forced -l reports that language.
+  SHIM="$WORK/shim2"; mkdir -p "$SHIM"
+  cat > "$SHIM/whisper-cli" <<'SH'
+#!/bin/bash
+lang=auto; of=""
+while [ $# -gt 0 ]; do case "$1" in -l) lang="$2"; shift ;; -of) of="$2"; shift ;; esac; shift; done
+echo "$lang" >> "$(dirname "$of")/whisper-calls.log"
+[ "$lang" = auto ] && det="${WHISPER_SHIM_DETECT:-hi}" || det="$lang"
+printf '{"result":{"language":"%s"},"transcription":[{"offsets":{"from":0,"to":3000},"text":" stub"}]}' "$det" > "$of.json"
+SH
+  chmod +x "$SHIM/whisper-cli"
+  langs_of() { /usr/bin/python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("languages"))' "$1/meta.json"; }
+  # set to bn, heard as hi -> redone as bn
+  D="$(make_call 2026-08-14_1410-hint call)"; speak "$D/room.m4a" 0 Piya "নমস্কার"; mv "$D/room.m4a" "$D/them.m4a"
+  CALLREC_CALL_LANG=bn WHISPER_SHIM_DETECT=hi PATH="$SHIM:$PATH" "$CALLREC" transcribe "$D" >/dev/null 2>&1
+  assert_contains "$(langs_of "$D")" "'them': 'bn'" "hi redone as bn"
+  assert_eq "$(tr '\n' ' ' < "$D/whisper-calls.log")" "auto bn " "auto first, then forced bn"
+  # English is never overruled
+  D="$(make_call 2026-08-14_1411-hint-en call)"; speak "$D/them.m4a" 0 Daniel "Hello there"
+  CALLREC_CALL_LANG=bn WHISPER_SHIM_DETECT=en PATH="$SHIM:$PATH" "$CALLREC" transcribe "$D" >/dev/null 2>&1
+  assert_eq "$(tr '\n' ' ' < "$D/whisper-calls.log")" "auto " "English side left alone"
+  # the set language itself is not redone
+  D="$(make_call 2026-08-14_1412-hint-same call)"; speak "$D/them.m4a" 0 Piya "নমস্কার"
+  CALLREC_CALL_LANG=bn WHISPER_SHIM_DETECT=bn PATH="$SHIM:$PATH" "$CALLREC" transcribe "$D" >/dev/null 2>&1
+  assert_eq "$(tr '\n' ' ' < "$D/whisper-calls.log")" "auto " "already bn: no redo"
+  # call language ur: Urdu is kept, not turned into Hindi
+  D="$(make_call 2026-08-14_1413-hint-ur call)"; speak "$D/them.m4a" 0 Lekha "नमस्ते"
+  CALLREC_CALL_LANG=ur WHISPER_SHIM_DETECT=ur PATH="$SHIM:$PATH" "$CALLREC" transcribe "$D" >/dev/null 2>&1
+  assert_contains "$(langs_of "$D")" "'them': 'ur'" "call language ur keeps Urdu"
+fi
+
+# ---------------------------------------------------------------------------
+if t "call language: real Bengali speech with the hint set in settings"; then
+  # whisper turbo hears this Bengali as Hindi; with call-language bn it must come out Bengali.
+  D="$(make_call 2026-08-14_1420-bengali room)"
+  speak "$D/room.m4a" 0 Piya "সবাইকে নমস্কার। আমি পরের ত্রৈমাসিকের বাজেট নিয়ে কথা বলতে চাই। রাহুল, তুমি কি বৃহস্পতিবারের মধ্যে প্রতিবেদনটি পাঠাতে পারবে?"
+  "$CALLREC" settings call-language bn >/dev/null 2>&1
+  "$CALLREC" transcribe "$D" >/dev/null 2>&1
+  rm -f "$CALLREC_DIR/settings.json"
+  TXT="$(cat "$D/transcript.txt" 2>/dev/null)"; echo "      | $TXT"
+  assert_contains "$(langs_of "$D" 2>/dev/null || /usr/bin/python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("languages"))' "$D/meta.json")" "'room': 'bn'" "Bengali with the hint"
+  assert_contains "$TXT" "বাজেট" "Bengali script, keyword intact"
 fi
 
 # ---------------------------------------------------------------------------

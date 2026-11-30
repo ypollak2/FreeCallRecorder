@@ -8,6 +8,8 @@ the app speaks. One small JSON file, `settings.json` in the calls folder.
     callrec-settings.py summary-name      # English name, for the model prompt
     callrec-settings.py summary-code      # language code, for PDF labels
     callrec-settings.py interface-code
+    callrec-settings.py set call-language bn             # or "auto" (the default)
+    callrec-settings.py call-language-code   # "auto" or a code, for transcription
     callrec-settings.py ui <key> [name=value ...]   # one interface string, translated
 
 The env var CALLREC_ANALYSIS_LANG still wins over the file for the summary language, so a
@@ -21,7 +23,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STRINGS = os.environ.get("CALLREC_STRINGS") or os.path.join(HERE, "callrec-strings.json")
-KEYS = {"summary-language": "summary_language", "interface-language": "interface_language"}
+KEYS = {"summary-language": "summary_language", "interface-language": "interface_language",
+        "call-language": "call_language"}
+# call-language may also be "auto": whisper decides, which is right for nearly every language.
+# Set it only for a language whisper mis-detects (Bengali is heard as Hindi).
+AUTO = "auto"
 
 
 def settings_path():
@@ -58,8 +64,10 @@ def to_code(value):
 
 
 def get(key):
-    code = to_code(load_json(settings_path()).get(KEYS[key]))
-    return code or "en"
+    value = load_json(settings_path()).get(KEYS[key])
+    if key == "call-language":
+        return to_code(value) or AUTO
+    return to_code(value) or "en"
 
 
 def summary_name():
@@ -87,7 +95,7 @@ def ui(key, lang=None, **subs):
 def set_value(key, value):
     if key not in KEYS:
         sys.exit(f"unknown setting: {key} (use {' or '.join(KEYS)})")
-    code = to_code(value)
+    code = AUTO if key == "call-language" and str(value).strip().lower() == AUTO else to_code(value)
     if not code:
         sys.exit(f"unknown language: {value} (one of: "
                  + ", ".join(f"{c} {n['english']}" for c, n in languages().items()) + ")")
@@ -108,7 +116,8 @@ def show():
     for key in KEYS:
         code = get(key)
         n = langs.get(code, {})
-        print(f"{key:<20} {code}  {n.get('english', '')} ({n.get('native', '')})")
+        names = f"{n.get('english', '')} ({n.get('native', '')})" if n else "(whisper detects it)"
+        print(f"{key:<20} {code}  {names}")
     if os.environ.get("CALLREC_ANALYSIS_LANG"):
         print(f"(CALLREC_ANALYSIS_LANG={os.environ['CALLREC_ANALYSIS_LANG']} overrides "
               "summary-language)")
@@ -120,13 +129,15 @@ def main(argv):
         show()
     elif argv[0] == "set" and len(argv) == 3:
         code = set_value(argv[1], argv[2])
-        print(f"{argv[1]} → {code} {languages()[code]['english']}")
+        print(f"{argv[1]} → {code} {languages().get(code, {}).get('english', '')}".rstrip())
     elif argv[0] == "summary-name":
         print(summary_name())
     elif argv[0] == "summary-code":
         print(summary_code())
     elif argv[0] == "interface-code":
         print(get("interface-language"))
+    elif argv[0] == "call-language-code":
+        print(get("call-language"))
     elif argv[0] == "ui" and len(argv) >= 2:
         subs = dict(a.split("=", 1) for a in argv[2:] if "=" in a)
         print(ui(argv[1], **subs))
