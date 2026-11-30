@@ -139,6 +139,34 @@ class MergeTest(unittest.TestCase):
             text, _ = self.run_merge(f"them={them}")
             self.assertIn(line, text, f"dropped real speech {line!r}")
 
+    def test_character_split_across_segments_is_rejoined(self):
+        # whisper.cpp can end a segment halfway through a multi-byte character, leaving the
+        # JSON file invalid UTF-8. Seen on Hindi and Bengali; it used to crash the merge.
+        word = "বাজেট নিয়ে"                       # Bengali
+        b = word.encode("utf-8")
+        cut = 4                                   # inside the second character
+        assert b[:cut].decode("utf-8", "ignore") != b[:cut].decode("utf-8", "surrogateescape")
+        payload = json.dumps(wjson((0, 1500, "@@A@@"), (1500, 3000, "@@B@@"), language="bn"))
+        raw = payload.encode("utf-8").replace(b"@@A@@", b[:cut]).replace(b"@@B@@", b[cut:])
+        with self.assertRaises(UnicodeDecodeError):
+            raw.decode("utf-8")                   # the file really is broken
+        p = os.path.join(self.tmp, "them.json")
+        with open(p, "wb") as f:
+            f.write(raw)
+        text, _ = self.run_merge(f"them={p}")
+        self.assertIn(word.replace(" ", ""), text.replace(" ", ""))
+        self.assertNotIn("\ufffd", text)
+
+    def test_dangling_byte_at_the_end_of_a_track_is_dropped(self):
+        payload = json.dumps(wjson((0, 2000, "@@A@@"), language="bn"))
+        raw = payload.encode("utf-8").replace(b"@@A@@", "বাজেট".encode("utf-8") + b"\xe0")
+        p = os.path.join(self.tmp, "them.json")
+        with open(p, "wb") as f:
+            f.write(raw)
+        text, _ = self.run_merge(f"them={p}")
+        self.assertIn("বাজেট", text)
+        self.assertNotIn("\ufffd", text)
+
     def test_non_latin_speech_survives_the_merge_intact(self):
         lines = {"he": "דני, אתה תשלח את הדוח עד יום חמישי?",
                  "hi": "राहुल, क्या तुम गुरुवार तक रिपोर्ट भेज दोगे?",

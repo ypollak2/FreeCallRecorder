@@ -21,6 +21,7 @@ Three things this has to clean up, all of them real:
 """
 
 import argparse
+import codecs
 import difflib
 import json
 import os
@@ -70,9 +71,33 @@ MIN_SHARED_WORDS = 3      # below this, word overlap is coincidence, not evidenc
 MIN_ECHO_CHARS = 20       # below this, one string sitting inside another proves nothing
 
 
+def load_whisper_json(path):
+    """whisper.cpp's JSON, with segment texts repaired into valid UTF-8.
+
+    ponytail: whisper.cpp cuts segments on token boundaries, and a token can end halfway
+    through a multi-byte character. Seen on Hindi and Bengali: the JSON file is then not
+    valid UTF-8 at all, and a strict read crashed the merge -- the whole call got no
+    transcript. Read the bytes losslessly (surrogateescape), then decode the segments IN
+    ORDER through one incremental decoder, so a character split across two segments is
+    joined back together. Anything still broken becomes U+FFFD instead of a crash.
+    """
+    with open(path, "rb") as f:
+        data = json.loads(f.read().decode("utf-8", "surrogateescape"))
+    dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    segs = data.get("transcription") or []
+    for i, seg in enumerate(segs):
+        raw = (seg.get("text") or "").encode("utf-8", "surrogateescape")
+        last = i == len(segs) - 1
+        seg["text"] = dec.decode(raw, final=last)
+        if last:
+            # whisper sometimes stops mid-character at the very end of a track; that byte
+            # cannot be completed, and a trailing "\ufffd" reads worse than nothing
+            seg["text"] = seg["text"].rstrip("\ufffd")
+    return data
+
+
 def parse_segments(path, speaker):
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    data = load_whisper_json(path)
     lang = (data.get("result") or {}).get("language")
     out = []
     for seg in data.get("transcription") or []:

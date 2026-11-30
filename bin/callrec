@@ -237,7 +237,7 @@ transcribe)
     # scripts) and then writes it in Arabic script. Urdu is not a language callrec is set up
     # for, so take that detection as Hindi and redo the track. CALLREC_URDU_AS_HINDI=0 keeps Urdu.
     if [ "${CALLREC_URDU_AS_HINDI:-1}" = 1 ] && [ "$("$PY" -c 'import json,sys
-print((json.load(open(sys.argv[1], encoding="utf-8")).get("result") or {}).get("language", ""))' \
+print((json.load(open(sys.argv[1], encoding="utf-8", errors="replace")).get("result") or {}).get("language", ""))' \
         "$CALLDIR/$track.json" 2>/dev/null)" = ur ]; then
       echo "$track detected as Urdu — redoing it as Hindi" >&2
       # Into a side file: if the redo fails, the Urdu pass is still a usable transcript.
