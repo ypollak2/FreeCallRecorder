@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect width="1280" height="300" rx="24" fill="#ffffff"/>
+  <rect x="0.5" y="0.5" width="1279" height="299" rx="24" fill="none" stroke="#e5e5ea"/>
+  <g transform="translate(120 70)">
+    <circle cx="70" cy="70" r="70" fill="#1d1d1f"/>
+    <circle cx="70" cy="70" r="54" fill="none" stroke="#ff3b30" stroke-width="5"/>
+    <g fill="#ff3b30"><rect x="37" y="61" width="8" height="18" rx="4"/><rect x="51" y="49" width="8" height="42" rx="4"/>
+    <rect x="65" y="37" width="8" height="66" rx="4"/><rect x="79" y="49" width="8" height="42" rx="4"/><rect x="93" y="61" width="8" height="18" rx="4"/></g>
+  </g>
+  <text x="300" y="128" font-size="56" font-weight="700" fill="#1d1d1f" letter-spacing="-1">FreeCallRecorder</text>
+  <text x="300" y="176" font-size="22" fill="#59636e">Record any call on your Mac. Transcribed on-device. Summarised in a PDF.</text>
+  <rect x="300" y="214" width="203" height="34" rx="17" fill="#f2f2f4"/><text x="401" y="236" text-anchor="middle" font-size="15" fill="#1d1d1f">Both sides of any call</text><rect x="514.8" y="214" width="211" height="34" rx="17" fill="#f2f2f4"/><text x="620" y="236" text-anchor="middle" font-size="15" fill="#1d1d1f">On-device transcription</text><rect x="738.0" y="214" width="110" height="34" rx="17" fill="#f2f2f4"/><text x="793" y="236" text-anchor="middle" font-size="15" fill="#1d1d1f">Summary PDF</text><rect x="860.4" y="214" width="119" height="34" rx="17" fill="#f2f2f4"/><text x="920" y="236" text-anchor="middle" font-size="15" fill="#1d1d1f">27 languages</text>
+</svg>
