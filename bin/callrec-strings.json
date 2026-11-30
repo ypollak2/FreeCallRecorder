@@ -1,0 +1,537 @@
+{
+ "_languages": {
+  "en": {
+   "english": "English",
+   "native": "English"
+  },
+  "he": {
+   "english": "Hebrew",
+   "native": "עברית",
+   "rtl": true
+  },
+  "hi": {
+   "english": "Hindi",
+   "native": "हिन्दी"
+  },
+  "fr": {
+   "english": "French",
+   "native": "Français"
+  },
+  "es": {
+   "english": "Spanish",
+   "native": "Español"
+  },
+  "it": {
+   "english": "Italian",
+   "native": "Italiano"
+  },
+  "ar": {
+   "english": "Arabic",
+   "native": "العربية",
+   "rtl": true
+  }
+ },
+ "ui": {
+  "tooltip_record": {
+   "en": "Click to record",
+   "he": "לחצו כדי להקליט",
+   "hi": "रिकॉर्ड करने के लिए क्लिक करें",
+   "fr": "Cliquez pour enregistrer",
+   "es": "Haz clic para grabar",
+   "it": "Fai clic per registrare",
+   "ar": "انقر للتسجيل"
+  },
+  "tooltip_pending": {
+   "en": "{n} transcribing — click to record anyway",
+   "he": "{n} בתמלול — לחצו כדי להקליט בכל זאת",
+   "hi": "{n} ट्रांसक्राइब हो रहे हैं — फिर भी रिकॉर्ड करने के लिए क्लिक करें",
+   "fr": "{n} en transcription — cliquez pour enregistrer quand même",
+   "es": "{n} en transcripción — haz clic para grabar igualmente",
+   "it": "{n} in trascrizione — fai clic per registrare comunque",
+   "ar": "{n} قيد التفريغ — انقر للتسجيل على أي حال"
+  },
+  "speaker_volume": {
+   "en": "Speaker volume: {pct}",
+   "he": "עוצמת רמקולים: {pct}",
+   "hi": "स्पीकर वॉल्यूम: {pct}",
+   "fr": "Volume des haut-parleurs : {pct}",
+   "es": "Volumen de los altavoces: {pct}",
+   "it": "Volume altoparlanti: {pct}",
+   "ar": "مستوى صوت السماعات: {pct}"
+  },
+  "volume_up": {
+   "en": "Volume up",
+   "he": "הגברת עוצמה",
+   "hi": "आवाज़ बढ़ाएँ",
+   "fr": "Augmenter le volume",
+   "es": "Subir volumen",
+   "it": "Alza volume",
+   "ar": "رفع الصوت"
+  },
+  "volume_down": {
+   "en": "Volume down",
+   "he": "הנמכת עוצמה",
+   "hi": "आवाज़ घटाएँ",
+   "fr": "Baisser le volume",
+   "es": "Bajar volumen",
+   "it": "Abbassa volume",
+   "ar": "خفض الصوت"
+  },
+  "open_latest_pdf": {
+   "en": "Open latest summary PDF",
+   "he": "פתיחת סיכום ה-PDF האחרון",
+   "hi": "नवीनतम सारांश PDF खोलें",
+   "fr": "Ouvrir le dernier résumé PDF",
+   "es": "Abrir el último resumen PDF",
+   "it": "Apri l'ultimo riepilogo PDF",
+   "ar": "فتح أحدث ملخص PDF"
+  },
+  "open_calls": {
+   "en": "Open recordings folder",
+   "he": "פתיחת תיקיית ההקלטות",
+   "hi": "रिकॉर्डिंग फ़ोल्डर खोलें",
+   "fr": "Ouvrir le dossier des enregistrements",
+   "es": "Abrir la carpeta de grabaciones",
+   "it": "Apri la cartella delle registrazioni",
+   "ar": "فتح مجلد التسجيلات"
+  },
+  "fix_audio": {
+   "en": "Fix audio (restore output device)",
+   "he": "תיקון שמע (שחזור התקן הפלט)",
+   "hi": "ऑडियो ठीक करें (आउटपुट डिवाइस बहाल करें)",
+   "fr": "Réparer l'audio (rétablir la sortie)",
+   "es": "Reparar audio (restaurar la salida)",
+   "it": "Ripara audio (ripristina l'uscita)",
+   "ar": "إصلاح الصوت (استعادة جهاز الإخراج)"
+  },
+  "settings": {
+   "en": "Settings",
+   "he": "הגדרות",
+   "hi": "सेटिंग्स",
+   "fr": "Réglages",
+   "es": "Ajustes",
+   "it": "Impostazioni",
+   "ar": "الإعدادات"
+  },
+  "summary_language": {
+   "en": "Summary language",
+   "he": "שפת הסיכום",
+   "hi": "सारांश की भाषा",
+   "fr": "Langue du résumé",
+   "es": "Idioma del resumen",
+   "it": "Lingua del riepilogo",
+   "ar": "لغة الملخص"
+  },
+  "interface_language": {
+   "en": "Interface language",
+   "he": "שפת הממשק",
+   "hi": "इंटरफ़ेस की भाषा",
+   "fr": "Langue de l'interface",
+   "es": "Idioma de la interfaz",
+   "it": "Lingua dell'interfaccia",
+   "ar": "لغة الواجهة"
+  },
+  "quit": {
+   "en": "Quit FreeCallRecorder",
+   "he": "יציאה מ-FreeCallRecorder",
+   "hi": "FreeCallRecorder बंद करें",
+   "fr": "Quitter FreeCallRecorder",
+   "es": "Salir de FreeCallRecorder",
+   "it": "Esci da FreeCallRecorder",
+   "ar": "إنهاء FreeCallRecorder"
+  },
+  "audio_reset": {
+   "en": "Audio state reset",
+   "he": "מצב השמע אופס",
+   "hi": "ऑडियो स्थिति रीसेट हो गई",
+   "fr": "Audio réinitialisé",
+   "es": "Audio restablecido",
+   "it": "Audio ripristinato",
+   "ar": "تمت إعادة ضبط الصوت"
+  },
+  "recording_failed": {
+   "en": "Recording did not start",
+   "he": "ההקלטה לא התחילה",
+   "hi": "रिकॉर्डिंग शुरू नहीं हुई",
+   "fr": "L'enregistrement n'a pas démarré",
+   "es": "La grabación no empezó",
+   "it": "La registrazione non è partita",
+   "ar": "لم يبدأ التسجيل"
+  },
+  "record_which": {
+   "en": "Record which call?",
+   "he": "איזו שיחה להקליט?",
+   "hi": "कौन-सी कॉल रिकॉर्ड करनी है?",
+   "fr": "Quel appel enregistrer ?",
+   "es": "¿Qué llamada quieres grabar?",
+   "it": "Quale chiamata registrare?",
+   "ar": "أي مكالمة تريد تسجيلها؟"
+  },
+  "record_hint": {
+   "en": "A short name for this recording. It becomes the folder name.",
+   "he": "שם קצר להקלטה. הוא יהפוך לשם התיקייה.",
+   "hi": "इस रिकॉर्डिंग का छोटा नाम। यही फ़ोल्डर का नाम बनेगा।",
+   "fr": "Un nom court pour cet enregistrement. Il devient le nom du dossier.",
+   "es": "Un nombre corto para esta grabación. Será el nombre de la carpeta.",
+   "it": "Un nome breve per questa registrazione. Diventa il nome della cartella.",
+   "ar": "اسم قصير لهذا التسجيل. سيصبح اسم المجلد."
+  },
+  "start_recording": {
+   "en": "Start recording",
+   "he": "התחלת הקלטה",
+   "hi": "रिकॉर्डिंग शुरू करें",
+   "fr": "Démarrer l'enregistrement",
+   "es": "Empezar a grabar",
+   "it": "Avvia registrazione",
+   "ar": "بدء التسجيل"
+  },
+  "cancel": {
+   "en": "Cancel",
+   "he": "ביטול",
+   "hi": "रद्द करें",
+   "fr": "Annuler",
+   "es": "Cancelar",
+   "it": "Annulla",
+   "ar": "إلغاء"
+  },
+  "in_person": {
+   "en": "In-person meeting (mic only)",
+   "he": "פגישה פנים אל פנים (מיקרופון בלבד)",
+   "hi": "आमने-सामने की मीटिंग (केवल माइक)",
+   "fr": "Réunion en personne (micro seul)",
+   "es": "Reunión presencial (solo micrófono)",
+   "it": "Riunione di persona (solo microfono)",
+   "ar": "اجتماع حضوري (الميكروفون فقط)"
+  },
+  "notif_transcript_ready": {
+   "en": "Transcript ready",
+   "he": "התמליל מוכן",
+   "hi": "ट्रांसक्रिप्ट तैयार है",
+   "fr": "Transcription prête",
+   "es": "Transcripción lista",
+   "it": "Trascrizione pronta",
+   "ar": "التفريغ النصي جاهز"
+  },
+  "notif_pdf_ready": {
+   "en": "Summary PDF ready",
+   "he": "סיכום ה-PDF מוכן",
+   "hi": "सारांश PDF तैयार है",
+   "fr": "Résumé PDF prêt",
+   "es": "Resumen PDF listo",
+   "it": "Riepilogo PDF pronto",
+   "ar": "ملخص PDF جاهز"
+  },
+  "notif_body": {
+   "en": "{n} turns · right-click the dot to open the summary",
+   "he": "{n} קטעים · לחיצה ימנית על הנקודה לפתיחת הסיכום",
+   "hi": "{n} हिस्से · सारांश खोलने के लिए बिंदु पर राइट-क्लिक करें",
+   "fr": "{n} prises de parole · clic droit sur le point pour ouvrir le résumé",
+   "es": "{n} intervenciones · clic derecho en el punto para abrir el resumen",
+   "it": "{n} interventi · clic destro sul punto per aprire il riepilogo",
+   "ar": "{n} مداخلة · انقر بزر الفأرة الأيمن على النقطة لفتح الملخص"
+  }
+ },
+ "pdf": {
+  "date": {
+   "en": "Date",
+   "he": "תאריך",
+   "hi": "तारीख़",
+   "fr": "Date",
+   "es": "Fecha",
+   "it": "Data",
+   "ar": "التاريخ"
+  },
+  "duration": {
+   "en": "Duration",
+   "he": "משך",
+   "hi": "अवधि",
+   "fr": "Durée",
+   "es": "Duración",
+   "it": "Durata",
+   "ar": "المدة"
+  },
+  "type": {
+   "en": "Type",
+   "he": "סוג",
+   "hi": "प्रकार",
+   "fr": "Type",
+   "es": "Tipo",
+   "it": "Tipo",
+   "ar": "النوع"
+  },
+  "language": {
+   "en": "Language",
+   "he": "שפה",
+   "hi": "भाषा",
+   "fr": "Langue",
+   "es": "Idioma",
+   "it": "Lingua",
+   "ar": "اللغة"
+  },
+  "unknown": {
+   "en": "unknown",
+   "he": "לא ידוע",
+   "hi": "अज्ञात",
+   "fr": "inconnu",
+   "es": "desconocido",
+   "it": "sconosciuto",
+   "ar": "غير معروف"
+  },
+  "min": {
+   "en": "min",
+   "he": "דק׳",
+   "hi": "मिनट",
+   "fr": "min",
+   "es": "min",
+   "it": "min",
+   "ar": "د"
+  },
+  "sec": {
+   "en": "s",
+   "he": "שנ׳",
+   "hi": "सेकंड",
+   "fr": "s",
+   "es": "s",
+   "it": "s",
+   "ar": "ث"
+  },
+  "hour": {
+   "en": "h",
+   "he": "שע׳",
+   "hi": "घं",
+   "fr": "h",
+   "es": "h",
+   "it": "h",
+   "ar": "س"
+  },
+  "footer": {
+   "en": "Generated by Claude from the machine transcript of {label}. Names, numbers and quotes can be misheard: check anything that matters against transcript.txt.",
+   "he": "נוצר על ידי Claude מהתמליל הממוחשב של {label}. שמות, מספרים וציטוטים עלולים להישמע לא נכון: בדקו כל דבר חשוב מול transcript.txt.",
+   "hi": "{label} के मशीन ट्रांसक्रिप्ट से Claude द्वारा बनाया गया। नाम, संख्याएँ और उद्धरण गलत सुने जा सकते हैं: जो भी ज़रूरी हो, उसे transcript.txt से मिलाएँ।",
+   "fr": "Généré par Claude à partir de la transcription automatique de {label}. Noms, chiffres et citations peuvent être mal entendus : vérifiez tout point important dans transcript.txt.",
+   "es": "Generado por Claude a partir de la transcripción automática de {label}. Los nombres, cifras y citas pueden estar mal transcritos: comprueba lo importante en transcript.txt.",
+   "it": "Generato da Claude dalla trascrizione automatica di {label}. Nomi, numeri e citazioni possono essere fraintesi: verifica ciò che conta in transcript.txt.",
+   "ar": "أنشأه Claude من التفريغ الآلي لـ {label}. قد تُسمع الأسماء والأرقام والاقتباسات بشكل خاطئ: تحقّق من كل ما يهم في transcript.txt."
+  },
+  "call_types": {
+   "INTERVIEW": {
+    "en": "Interview",
+    "he": "ראיון",
+    "hi": "इंटरव्यू",
+    "fr": "Entretien",
+    "es": "Entrevista",
+    "it": "Colloquio",
+    "ar": "مقابلة"
+   },
+   "WORK": {
+    "en": "Work",
+    "he": "עבודה",
+    "hi": "काम",
+    "fr": "Travail",
+    "es": "Trabajo",
+    "it": "Lavoro",
+    "ar": "عمل"
+   },
+   "SALES": {
+    "en": "Sales",
+    "he": "מכירות",
+    "hi": "बिक्री",
+    "fr": "Commercial",
+    "es": "Ventas",
+    "it": "Vendite",
+    "ar": "مبيعات"
+   },
+   "PERSONAL": {
+    "en": "Personal",
+    "he": "אישי",
+    "hi": "निजी",
+    "fr": "Personnel",
+    "es": "Personal",
+    "it": "Personale",
+    "ar": "شخصي"
+   },
+   "OTHER": {
+    "en": "Other",
+    "he": "אחר",
+    "hi": "अन्य",
+    "fr": "Autre",
+    "es": "Otro",
+    "it": "Altro",
+    "ar": "أخرى"
+   },
+   "": {
+    "en": "Unclassified",
+    "he": "לא מסווג",
+    "hi": "अवर्गीकृत",
+    "fr": "Non classé",
+    "es": "Sin clasificar",
+    "it": "Non classificato",
+    "ar": "غير مصنف"
+   }
+  },
+  "headings": {
+   "Primary points": {
+    "en": "Primary points",
+    "he": "נקודות עיקריות",
+    "hi": "मुख्य बिंदु",
+    "fr": "Points principaux",
+    "es": "Puntos principales",
+    "it": "Punti principali",
+    "ar": "النقاط الرئيسية"
+   },
+   "Action items": {
+    "en": "Action items",
+    "he": "משימות לביצוע",
+    "hi": "कार्य-बिंदु",
+    "fr": "Actions à mener",
+    "es": "Tareas pendientes",
+    "it": "Azioni da svolgere",
+    "ar": "بنود العمل"
+   },
+   "Sentiment": {
+    "en": "Sentiment",
+    "he": "סנטימנט",
+    "hi": "भावना",
+    "fr": "Ressenti",
+    "es": "Sentimiento",
+    "it": "Tono emotivo",
+    "ar": "المشاعر"
+   },
+   "Verdict": {
+    "en": "Verdict",
+    "he": "שורה תחתונה",
+    "hi": "निष्कर्ष",
+    "fr": "Verdict",
+    "es": "Veredicto",
+    "it": "Verdetto",
+    "ar": "الخلاصة"
+   },
+   "Questions asked": {
+    "en": "Questions asked",
+    "he": "שאלות שנשאלו",
+    "hi": "पूछे गए सवाल",
+    "fr": "Questions posées",
+    "es": "Preguntas formuladas",
+    "it": "Domande poste",
+    "ar": "الأسئلة المطروحة"
+   },
+   "Competencies covered": {
+    "en": "Competencies covered",
+    "he": "כישורים שנבדקו",
+    "hi": "जाँची गई योग्यताएँ",
+    "fr": "Compétences abordées",
+    "es": "Competencias cubiertas",
+    "it": "Competenze trattate",
+    "ar": "الكفاءات التي تم تناولها"
+   },
+   "Answer quality": {
+    "en": "Answer quality",
+    "he": "איכות התשובות",
+    "hi": "जवाबों की गुणवत्ता",
+    "fr": "Qualité des réponses",
+    "es": "Calidad de las respuestas",
+    "it": "Qualità delle risposte",
+    "ar": "جودة الإجابات"
+   },
+   "Follow-ups": {
+    "en": "Follow-ups",
+    "he": "המשך",
+    "hi": "आगे की कार्यवाही",
+    "fr": "Suites à donner",
+    "es": "Seguimiento",
+    "it": "Seguiti",
+    "ar": "المتابعة"
+   },
+   "Decisions": {
+    "en": "Decisions",
+    "he": "החלטות",
+    "hi": "फ़ैसले",
+    "fr": "Décisions",
+    "es": "Decisiones",
+    "it": "Decisioni",
+    "ar": "القرارات"
+   },
+   "Blockers": {
+    "en": "Blockers",
+    "he": "חסמים",
+    "hi": "रुकावटें",
+    "fr": "Points bloquants",
+    "es": "Bloqueos",
+    "it": "Ostacoli",
+    "ar": "العوائق"
+   },
+   "Disagreements": {
+    "en": "Disagreements",
+    "he": "מחלוקות",
+    "hi": "असहमतियाँ",
+    "fr": "Désaccords",
+    "es": "Desacuerdos",
+    "it": "Disaccordi",
+    "ar": "الخلافات"
+   },
+   "Loose ends": {
+    "en": "Loose ends",
+    "he": "קצוות פתוחים",
+    "hi": "अधूरी बातें",
+    "fr": "Points en suspens",
+    "es": "Cabos sueltos",
+    "it": "Questioni in sospeso",
+    "ar": "مسائل معلقة"
+   },
+   "Where it stands": {
+    "en": "Where it stands",
+    "he": "מצב נוכחי",
+    "hi": "मौजूदा स्थिति",
+    "fr": "Où en est-on",
+    "es": "Situación actual",
+    "it": "A che punto siamo",
+    "ar": "الوضع الحالي"
+   },
+   "Objections": {
+    "en": "Objections",
+    "he": "התנגדויות",
+    "hi": "आपत्तियाँ",
+    "fr": "Objections",
+    "es": "Objeciones",
+    "it": "Obiezioni",
+    "ar": "الاعتراضات"
+   },
+   "Signals": {
+    "en": "Signals",
+    "he": "סימנים",
+    "hi": "संकेत",
+    "fr": "Signaux",
+    "es": "Señales",
+    "it": "Segnali",
+    "ar": "المؤشرات"
+   },
+   "Next steps": {
+    "en": "Next steps",
+    "he": "צעדים הבאים",
+    "hi": "अगले कदम",
+    "fr": "Prochaines étapes",
+    "es": "Próximos pasos",
+    "it": "Prossimi passi",
+    "ar": "الخطوات التالية"
+   },
+   "What this was": {
+    "en": "What this was",
+    "he": "על מה השיחה",
+    "hi": "यह किस बारे में था",
+    "fr": "De quoi il s'agissait",
+    "es": "De qué se trataba",
+    "it": "Di cosa si trattava",
+    "ar": "ما كان موضوعها"
+   },
+   "Open questions": {
+    "en": "Open questions",
+    "he": "שאלות פתוחות",
+    "hi": "खुले सवाल",
+    "fr": "Questions ouvertes",
+    "es": "Preguntas abiertas",
+    "it": "Domande aperte",
+    "ar": "أسئلة مفتوحة"
+   }
+  }
+ }
+}

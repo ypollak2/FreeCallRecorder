@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="FreeCallRecorder">
+  <circle cx="56" cy="56" r="52" fill="#1d1d1f"/>
+  <circle cx="56" cy="56" r="40" fill="none" stroke="#ff3b30" stroke-width="4"/>
+  <g fill="#ff3b30">
+    <rect x="31" y="49" width="6" height="14" rx="3"/>
+    <rect x="42" y="40" width="6" height="32" rx="3"/>
+    <rect x="53" y="31" width="6" height="50" rx="3"/>
+    <rect x="64" y="40" width="6" height="32" rx="3"/>
+    <rect x="75" y="49" width="6" height="14" rx="3"/>
+  </g>
+</svg>

@@ -1,0 +1,541 @@
+#!/bin/bash
+# callrec — the FreeCallRecorder command line. Records any call on this Mac (mic + system
+# audio) and transcribes it locally. Works for Zoom, WhatsApp, Meet, phone-on-speaker —
+# anything that makes sound.
+# ponytail: no daemon required. Two ffmpeg inputs, a pid file, whisper.cpp.
+#
+# Design choices worth knowing before changing anything:
+#   - mic and system audio are kept as SEPARATE tracks, so the merged transcript can
+#     say who spoke. Mixing them to mono would destroy that forever.
+#   - one folder per call, with an INDEX.md that Claude reads first.
+#   - room mode (-r) for in-person meetings: mic only, no output-device switching.
+#   - status / fix-audio / prune, because a crash used to leave your Mac's output stuck
+#     on the capture device with the volume keys dead.
+set -euo pipefail
+
+DIR="${CALLREC_DIR:-$HOME/Calls}"
+MODEL="${CALLREC_MODEL:-$HOME/.cache/whisper/ggml-large-v3-turbo.bin}"
+# ponytail: VAD is NOT optional here. Without it whisper.cpp folds leading silence into
+# the first segment and reports it at offset 0 — a track where the other person starts
+# talking six minutes in still says 00:00:00, and the whole two-track merge is garbage.
+# With VAD the offsets are true wall-clock, silence is skipped (much faster), and the
+# silence-hallucination problem mostly disappears at the source. Measured: 6000 ms of
+# leading silence → reported at 5990 ms.
+VAD_MODEL="${CALLREC_VAD_MODEL:-$HOME/.cache/whisper/ggml-silero-v5.1.2.bin}"
+MAXSECS="${CALLREC_MAX_SECONDS:-14400}"   # 4 h cap: a forgotten recording can't fill the disk
+CAPTURE_DEV="${CALLREC_CAPTURE_DEV:-Call Capture}"  # Multi-Output: speakers + BlackHole 2ch
+STATEDIR="${CALLREC_STATE:-/tmp}"
+PIDFILE="$STATEDIR/callrec.pid"
+CURFILE="$STATEDIR/callrec.current"
+PREVOUT="$STATEDIR/callrec.prevout"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MERGE="${CALLREC_MERGE:-$HERE/merge-tracks.py}"
+CLEAN="${CALLREC_CLEAN:-$HERE/clean-gist.py}"
+ANALYZE="${CALLREC_ANALYZE:-$HERE/analyze-call.py}"
+RENDER_PDF="${CALLREC_RENDER_PDF:-$HERE/render-pdf.py}"
+SETTINGS="${CALLREC_SETTINGS_PY:-$HERE/callrec-settings.py}"
+PY=/usr/bin/python3
+# ponytail: the menu-bar app runs us with a fixed PATH (homebrew, ~/bin, system dirs). The
+# native Claude Code installer puts `claude` in ~/.local/bin, which is not on it, so every
+# app-started call skipped its analysis without a word ("claude CLI not found" went to a log
+# nobody reads). Found 2026-11-30, the first time analysis was installed.
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$PATH:$HOME/.local/bin" ;; esac
+
+die() { echo "$*" >&2; exit 1; }
+
+dev() { # dev <name-fragment> -> avfoundation audio index
+  ffmpeg -f avfoundation -list_devices true -i "" 2>&1 \
+    | awk '/audio devices/{a=1;next} /^\[.*\] \[/{if(a){print}}' \
+    | grep -i "$1" | head -1 | sed -E 's/.*\[([0-9]+)\].*/\1/'
+}
+
+slug() { echo "$1" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9._-' | sed -E 's/^-+|-+$//g'; }
+
+restore_output() {
+  # ponytail: the single most annoying failure mode is dying with system output left on
+  # the capture device — audio still works but the volume keys don't. Always come back.
+  [ -f "$PREVOUT" ] || return 0
+  local prev; prev="$(cat "$PREVOUT")"
+  [ -n "$prev" ] && command -v setout >/dev/null && setout "$prev" >/dev/null 2>&1 || true
+  rm -f "$PREVOUT"
+}
+
+meta_set() { # meta_set <call-dir> <key=json-value> ...
+  local d="$1"; shift
+  "$PY" - "$d/meta.json" "$@" <<'EOF'
+import json, os, sys
+path, pairs = sys.argv[1], sys.argv[2:]
+meta = {}
+if os.path.exists(path):
+    with open(path) as f:
+        meta = json.load(f)
+for p in pairs:
+    k, _, v = p.partition("=")
+    try:
+        meta[k] = json.loads(v)
+    except json.JSONDecodeError:
+        meta[k] = v
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump(meta, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
+EOF
+}
+
+case "${1:-}" in
+start)
+  shift
+  MODE=call
+  if [ "${1:-}" = "-r" ] || [ "${1:-}" = "--room" ]; then MODE=room; shift; fi
+  [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null \
+    && die "already recording: $(cat "$CURFILE" 2>/dev/null)"
+  rm -f "$PIDFILE" "$CURFILE"   # stale pidfile from a crash
+  command -v ffmpeg >/dev/null || die "ffmpeg not found — brew install ffmpeg"
+
+  LABEL="$(slug "${1:-call}")"; [ -z "$LABEL" ] && LABEL=call
+  CALLDIR="$DIR/$(date +%Y-%m-%d_%H%M)-$LABEL"
+  # ponytail: two calls in the same minute with the same label would otherwise collide
+  n=2; base="$CALLDIR"; while [ -e "$CALLDIR" ]; do CALLDIR="$base-$n"; n=$((n+1)); done
+  mkdir -p "$CALLDIR"
+
+  MIC="$(dev "microphone" || true)"
+  [ -z "$MIC" ] && { rmdir "$CALLDIR" 2>/dev/null || true; die "no microphone found"; }
+
+  if [ "$MODE" = room ]; then
+    # In-person meeting: nothing plays through the speakers, so BlackHole and the
+    # output-device switch buy nothing and switching mid-meeting is a needless risk.
+    ffmpeg -nostdin -loglevel error \
+      -f avfoundation -i ":$MIC" \
+      -c:a aac -b:a 64k -ac 1 -t "$MAXSECS" "$CALLDIR/room.m4a" & echo $! > "$PIDFILE"
+    TRACKS='{"room":"room.m4a"}'
+  else
+    # ponytail: system audio only reaches BlackHole if output is the Multi-Output Device.
+    # Switch for the duration of the call, restore on stop, so the volume keys work the
+    # other 23 hours of the day.
+    if command -v setout >/dev/null; then
+      setout > "$PREVOUT"
+      setout "$CAPTURE_DEV" >/dev/null 2>&1 || { rm -f "$PREVOUT"; }
+    fi
+    SYS="$(dev "blackhole" || true)"
+    if [ -z "$SYS" ]; then
+      restore_output
+      rmdir "$CALLDIR" 2>/dev/null || true
+      echo "BlackHole not found — the other side of the call would not be recorded." >&2
+      echo "  fix:  brew install --cask blackhole-2ch && sudo killall coreaudiod" >&2
+      echo "        then: callrec-mkmulti   (creates the '$CAPTURE_DEV' device)" >&2
+      echo "  or:   callrec start -r $LABEL   (in-person / mic-only, on purpose)" >&2
+      exit 1
+    fi
+    # ponytail: ONE ffmpeg, TWO outputs — not two processes. One SIGINT stops both, so the
+    # tracks stay on the same clock and merge-tracks.py can trust the timestamps.
+    ffmpeg -nostdin -loglevel error \
+      -f avfoundation -i ":$MIC" \
+      -f avfoundation -i ":$SYS" \
+      -map 0:a -c:a aac -b:a 64k -ac 1 -t "$MAXSECS" "$CALLDIR/me.m4a" \
+      -map 1:a -c:a aac -b:a 64k -ac 1 -t "$MAXSECS" "$CALLDIR/them.m4a" & echo $! > "$PIDFILE"
+    TRACKS='{"me":"me.m4a","them":"them.m4a"}'
+  fi
+
+  echo "$CALLDIR" > "$CURFILE"
+  meta_set "$CALLDIR" \
+    "label=$LABEL" "mode=$MODE" "tracks=$TRACKS" \
+    "started_at=$(date -Iseconds)" "started_epoch=$(date +%s)" \
+    "callrec_version=2" "gist="
+  echo "recording ($MODE) → $CALLDIR"
+  ;;
+
+stop)
+  [ -f "$PIDFILE" ] || { restore_output; die "not recording"; }
+  PID="$(cat "$PIDFILE")"
+  kill -INT "$PID" 2>/dev/null || true
+  # ponytail: ffmpeg needs a moment to write the mp4 moov atom. Killing harder truncates.
+  for _ in $(seq 1 100); do kill -0 "$PID" 2>/dev/null || break; sleep 0.1; done
+  kill -0 "$PID" 2>/dev/null && { kill -9 "$PID" 2>/dev/null || true; }
+  CALLDIR="$(cat "$CURFILE" 2>/dev/null || true)"
+  rm -f "$PIDFILE" "$CURFILE"
+  restore_output
+  [ -n "$CALLDIR" ] && [ -d "$CALLDIR" ] || die "no current recording directory"
+  START="$("$PY" -c 'import json,sys;print(json.load(open(sys.argv[1])).get("started_epoch",0))' "$CALLDIR/meta.json" 2>/dev/null || echo 0)"
+  meta_set "$CALLDIR" "ended_at=$(date -Iseconds)" \
+    "duration_seconds=$(( $(date +%s) - START ))"
+  # ponytail: double-clicking the menu bar dot gives you a ~250-byte m4a that is nothing but
+  # a container header. Left alone that produced "transcription failed" and an empty folder
+  # in ~/Calls forever. Recognise the mis-click and clean up after it — but only ever remove
+  # the handful of files we just created, and only when none of them contain audio.
+  HAS_AUDIO=0
+  for track in me them room; do
+    [ -f "$CALLDIR/$track.m4a" ] || continue
+    [ "$(stat -f%z "$CALLDIR/$track.m4a")" -gt 1024 ] && HAS_AUDIO=1
+  done
+  if [ "$HAS_AUDIO" = 0 ]; then
+    STRAY=0
+    for f in "$CALLDIR"/*; do
+      case "$(basename "$f")" in
+        me.m4a|them.m4a|room.m4a|meta.json) ;;
+        *) STRAY=1 ;;
+      esac
+    done
+    if [ "$STRAY" = 0 ]; then
+      rm -rf "$CALLDIR"
+      echo "no audio recorded (stopped immediately?) — nothing saved"
+      exit 0
+    fi
+    echo "no audio recorded, but $CALLDIR has other files — leaving it alone" >&2
+    exit 0
+  fi
+
+  echo "saved → $CALLDIR"
+  # ponytail: transcription is minutes of whisper for a long call. Running it inline meant
+  # `stop` did not return until it finished, which froze the menu bar app and blocked you
+  # from starting the next call. Detach it: the recording is already safely on disk, so
+  # nothing is lost if this machine goes down mid-transcribe — re-run `callrec transcribe`.
+  # CALLREC_DETACH=0 keeps the old synchronous behaviour (used by the tests).
+  if [ "${CALLREC_DETACH:-1}" = 1 ]; then
+    CALLREC_DETACHED=1 nohup "$0" transcribe "$CALLDIR" \
+      >"$CALLDIR/transcribe.log" 2>&1 </dev/null &
+    # ponytail: stamp the marker HERE, not inside transcribe. The child needs a moment to
+    # get going, and anything that looks straight after stop returns — the menu bar badge,
+    # the tests — would otherwise see no job and conclude there was nothing to wait for.
+    # If the child dies instantly this marker is stale, which `status` sweeps on its own.
+    echo $! > "$CALLDIR/.transcribing"
+    disown 2>/dev/null || true
+    echo "transcribing in the background → $CALLDIR/transcript.txt"
+    echo "  (watch: tail -f $CALLDIR/transcribe.log)"
+    exit 0
+  fi
+  exec "$0" transcribe "$CALLDIR"
+  ;;
+
+transcribe)
+  CALLDIR="${2:?usage: callrec transcribe <call-dir>}"
+  [ -d "$CALLDIR" ] || die "not a call directory: $CALLDIR"
+  command -v whisper-cli >/dev/null || die "whisper-cli not found — brew install whisper-cpp"
+  [ -f "$MODEL" ] || die "model not found: $MODEL"
+  [ -f "$VAD_MODEL" ] || die "VAD model not found: $VAD_MODEL — re-run install.sh"
+
+  # ponytail: a marker holding our pid, so `status` (and the menu bar) can say a background
+  # transcription is still running — and can tell a live job from one killed by a reboot.
+  MARKER="$CALLDIR/.transcribing"
+  echo $$ > "$MARKER"
+  trap 'rm -f "$MARKER"' EXIT INT TERM
+
+  ARGS=()
+  for track in me them room; do
+    audio="$CALLDIR/$track.m4a"
+    [ -f "$audio" ] || continue
+    # skip empty/aborted tracks rather than feeding whisper 0 bytes
+    [ "$(stat -f%z "$audio")" -gt 1024 ] || { echo "skip $track.m4a (empty)" >&2; continue; }
+    wav="$CALLDIR/$track.wav"
+    ffmpeg -nostdin -loglevel error -y -i "$audio" -ar 16000 -ac 1 "$wav"
+    # ponytail: auto language per file. Hebrew calls transcribe as Hebrew, English as English.
+    # -oj (JSON with offsets), NOT -otxt: plain text has no timestamps and cannot be merged.
+    whisper-cli -m "$MODEL" --vad -vm "$VAD_MODEL" \
+      -f "$wav" -l auto -oj -of "$CALLDIR/$track" >/dev/null 2>&1 \
+      || die "whisper-cli failed on $track"
+    # ponytail: whisper routinely detects spoken Hindi as Urdu (same spoken language, two
+    # scripts) and then writes it in Arabic script. Urdu is not a language callrec is set up
+    # for, so take that detection as Hindi and redo the track. CALLREC_URDU_AS_HINDI=0 keeps Urdu.
+    if [ "${CALLREC_URDU_AS_HINDI:-1}" = 1 ] && [ "$("$PY" -c 'import json,sys
+print((json.load(open(sys.argv[1], encoding="utf-8")).get("result") or {}).get("language", ""))' \
+        "$CALLDIR/$track.json" 2>/dev/null)" = ur ]; then
+      echo "$track detected as Urdu — redoing it as Hindi" >&2
+      # Into a side file: if the redo fails, the Urdu pass is still a usable transcript.
+      if whisper-cli -m "$MODEL" --vad -vm "$VAD_MODEL" \
+           -f "$wav" -l hi -oj -of "$CALLDIR/$track.hi" >/dev/null 2>&1 \
+         && [ -s "$CALLDIR/$track.hi.json" ]; then
+        mv "$CALLDIR/$track.hi.json" "$CALLDIR/$track.json"
+      else
+        rm -f "$CALLDIR/$track.hi.json"
+        echo "Hindi redo failed on $track — keeping the Urdu transcript" >&2
+      fi
+    fi
+    rm -f "$wav"
+    ARGS+=("$track=$CALLDIR/$track.json")
+  done
+  [ ${#ARGS[@]} -gt 0 ] || die "nothing to transcribe in $CALLDIR"
+
+  "$PY" "$MERGE" --out "$CALLDIR/transcript.txt" --meta "$CALLDIR/meta.json" "${ARGS[@]}"
+  echo "transcript → $CALLDIR/transcript.txt"
+  # ponytail: index FIRST. The gist is a nice-to-have that talks to a local LLM and can be
+  # slow (first call loads several GB of weights); indexing is instant and is what makes the
+  # call findable. Doing it in the other order once cost a whole call its index entry when
+  # ollama was still warming up.
+  "$0" index >/dev/null
+  echo "indexed → $DIR/INDEX.md"
+  [ "${CALLREC_NO_GIST:-0}" = 1 ] || "$0" gist "$CALLDIR" || true
+  # ponytail: analysis runs LAST and is allowed to fail, for the same reason the gist is —
+  # it is the slowest step, it depends on a network round trip, and the transcript (the
+  # thing you actually recorded) is already safely on disk and indexed by this point.
+  # Unlike the gist it also sends call content off this machine, so it is skippable with
+  # CALLREC_NO_ANALYZE=1 and never runs during the tests.
+  [ "${CALLREC_NO_ANALYZE:-0}" = 1 ] || "$0" analyze "$CALLDIR" || true
+
+  # ponytail: when this ran detached nobody is watching the terminal, so say so out loud.
+  # Quiet the notification with CALLREC_NOTIFY=0.
+  if [ "${CALLREC_DETACHED:-0}" = 1 ] && [ "${CALLREC_NOTIFY:-1}" = 1 ]; then
+    LABEL="$(basename "$CALLDIR")"
+    TURNS="$(grep -c . "$CALLDIR/transcript.txt" 2>/dev/null || echo 0)"
+    # In the interface language from settings.json. Quotes would break the AppleScript
+    # string, so strip any that a translation might contain.
+    KEY=notif_transcript_ready
+    [ -f "$CALLDIR/analysis.pdf" ] && ! [ "$CALLDIR/analysis.md" -nt "$CALLDIR/analysis.pdf" ] \
+      && KEY=notif_pdf_ready
+    TITLE="$("$PY" "$SETTINGS" ui "$KEY" 2>/dev/null | tr -d '"\\' || true)"
+    BODY="$("$PY" "$SETTINGS" ui notif_body "n=$TURNS" 2>/dev/null | tr -d '"\\' || true)"
+    osascript -e "display notification \"${BODY:-$TURNS turns}\" \
+      with title \"${TITLE:-Transcript ready}\" subtitle \"$LABEL\"" >/dev/null 2>&1 || true
+  fi
+  ;;
+
+gist)
+  # One line of "what was this call about", written into meta.json and shown in INDEX.md,
+  # so Claude can pick the right transcript without reading all of them.
+  #
+  # ponytail: this runs on a LOCAL ollama model. It is free, offline, and consistent with
+  # the rest of the design — nothing about your calls leaves this Mac. It is also allowed
+  # to fail: a missing gist is fine, an invented one is not, so every failure path writes
+  # an EMPTY gist rather than a guess.
+  CALLDIR="${2:?usage: callrec gist <call-dir>}"
+  TXT="$CALLDIR/transcript.txt"
+  [ -s "$TXT" ] || { echo "no transcript to summarise" >&2; exit 0; }
+  command -v ollama >/dev/null || { echo "ollama not installed — leaving gist empty" >&2; exit 0; }
+  GIST_MODEL="${CALLREC_GIST_MODEL:-qwen3.5:latest}"
+  # The transcript may be in any language; the index stays in one, so it reads and greps as one.
+  SUMMARY_LANG="$("$PY" "$SETTINGS" summary-name 2>/dev/null || echo English)"
+  PROMPT="Summarise this call transcript in ONE line of at most 15 words, written in ${SUMMARY_LANG:-English}. State the topic and any decision. No preamble, no quotes, no markdown. Transcript:
+
+$(head -c 12000 "$TXT")"
+  # ponytail: hard deadline. The first ollama call after a reboot loads several GB of
+  # weights and can take minutes; a summary is never worth making you wait on it.
+  # macOS ships no `timeout(1)`, hence the manual watchdog.
+  GIST_TIMEOUT="${CALLREC_GIST_TIMEOUT:-90}"
+  TMPOUT="$(mktemp)"
+  # ponytail: reasoning models (qwen3 family) otherwise emit a "Thinking..." banner and a
+  # chain of thought, and the first line of that is not the summary — the first run of this
+  # wrote the literal gist "Thinking...". Ask ollama to suppress it, and filter below anyway
+  # for models that ignore the flags.
+  printf '%s' "$PROMPT" \
+    | ollama run --think=false --hidethinking --nowordwrap "$GIST_MODEL" > "$TMPOUT" 2>/dev/null &
+  OPID=$!
+  DEADLINE=$(( $(date +%s) + GIST_TIMEOUT ))
+  while kill -0 "$OPID" 2>/dev/null; do
+    if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+      kill -TERM "$OPID" 2>/dev/null || true; sleep 1
+      kill -9 "$OPID" 2>/dev/null || true
+      echo "gist timed out after ${GIST_TIMEOUT}s — leaving it empty" >&2
+      break
+    fi
+    sleep 1
+  done
+  wait "$OPID" 2>/dev/null || true
+  RAW="$(cat "$TMPOUT")"; rm -f "$TMPOUT"
+  G="$(printf '%s' "$RAW" | "$PY" "$CLEAN")"
+  meta_set "$CALLDIR" "gist=$G"
+  [ -n "$G" ] && echo "gist → $G" || echo "gist empty (model gave nothing usable)" >&2
+  "$0" index >/dev/null
+  ;;
+
+analyze|analyse)
+  # Classify the call and analyse it for whatever that kind of call is for. Interviews,
+  # work calls and sales calls each get asked different questions; personal calls are
+  # classified but deliberately not analysed.
+  #
+  # ponytail: this is the ONE part of callrec that sends call content off this machine.
+  # Everything else is offline by design. It is last in the pipeline, always optional, and
+  # never blocks the transcript — see analyze-call.py for why personal calls are excluded.
+  CALLDIR="${2:?usage: callrec analyze <call-dir> [--force] [--include-personal]}"
+  shift 2
+  [ -d "$CALLDIR" ] || die "not a call directory: $CALLDIR"
+  command -v claude >/dev/null || {
+    echo "claude CLI not found — skipping analysis" >&2; exit 0; }
+  # Summary language: CALLREC_ANALYSIS_LANG, else settings.json, else English. Passed first
+  # so an explicit --lang on the command line still wins.
+  SUMMARY_LANG="$("$PY" "$SETTINGS" summary-name 2>/dev/null || echo English)"
+  "$PY" "$ANALYZE" "$CALLDIR" --lang "${SUMMARY_LANG:-English}" \
+    ${CALLREC_ANALYZE_TIMEOUT:+--timeout "$CALLREC_ANALYZE_TIMEOUT"} "$@"
+  # The PDF is the person-facing copy of analysis.md. Offline, and allowed to fail.
+  [ "${CALLREC_NO_PDF:-0}" = 1 ] || "$0" pdf "$CALLDIR" || true
+  "$0" index >/dev/null
+  ;;
+
+pdf)
+  # analysis.md → analysis.pdf, for reading or sending on. Offline: a local Chromium-family
+  # browser prints it. Writes nothing when there is no analysis or no browser.
+  CALLDIR="${2:?usage: callrec pdf <call-dir>}"
+  [ -d "$CALLDIR" ] || die "not a call directory: $CALLDIR"
+  "$PY" "$RENDER_PDF" "$CALLDIR" --lang "$("$PY" "$SETTINGS" summary-code 2>/dev/null || echo en)"
+  ;;
+
+settings)
+  # Which language the summary is written in, and which language the app speaks.
+  #   callrec settings                          show both
+  #   callrec settings summary-language he      code, English or native name
+  #   callrec settings interface-language French
+  case "${2:-}" in
+    "") exec "$PY" "$SETTINGS" show ;;
+    summary-language|interface-language)
+      [ -n "${3:-}" ] || die "usage: callrec settings $2 <language>"
+      exec "$PY" "$SETTINGS" set "$2" "$3" ;;
+    *) die "usage: callrec settings [summary-language|interface-language <language>]" ;;
+  esac
+  ;;
+
+index)
+  # Rebuild INDEX.md from every meta.json. Idempotent by design — safe to re-run, and
+  # it heals itself if a call is deleted or renamed by hand.
+  "$PY" - "$DIR" <<'EOF'
+import json, os, sys
+root = sys.argv[1]
+rows = []
+for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+    d = os.path.join(root, name)
+    meta_path = os.path.join(d, "meta.json")
+    if not os.path.isdir(d) or not os.path.exists(meta_path):
+        continue
+    try:
+        with open(meta_path) as f:
+            m = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        continue
+    started = (m.get("started_at") or "")[:16].replace("T", " ")
+    secs = m.get("duration_seconds") or 0
+    if secs >= 3600:
+        dur = f"{secs // 3600}h{(secs % 3600) // 60:02d}m"
+    elif secs >= 60:
+        dur = f"{secs // 60}m"
+    else:
+        dur = f"{secs}s"   # a 13-second test call reading "0m" is just confusing
+    label = m.get("label") or name
+    mode = m.get("mode") or "call"
+    gist = (m.get("gist") or "").strip() or "_no summary_"
+    link = f"{name}/transcript.txt"
+    # Call type and an analysis link when one exists, so an agent can jump straight to the
+    # right call and read the analysis instead of the whole transcript.
+    kind = (m.get("call_type") or "").strip()
+    extra = f" · {kind.lower()}" if kind else ""
+    if os.path.exists(os.path.join(d, "analysis.md")):
+        extra += f" · [analysis]({name}/analysis.md)"
+    rows.append(f"- `{started}` · {dur} · [{label}]({link}) · {mode}{extra} · {gist}")
+out = ["# Call index", "",
+       f"{len(rows)} call(s). Newest last. Rebuild with `callrec index`.",
+       "See CLAUDE.md in this folder for the file layout.", ""] + rows + [""]
+os.makedirs(root, exist_ok=True)
+with open(os.path.join(root, "INDEX.md"), "w") as f:
+    f.write("\n".join(out))
+print(f"{len(rows)} call(s) indexed")
+EOF
+  ;;
+
+status)
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    CALLDIR="$(cat "$CURFILE" 2>/dev/null || echo '?')"
+    echo "recording → $CALLDIR (pid $(cat "$PIDFILE"))"
+  elif [ -f "$PIDFILE" ]; then
+    echo "STALE pidfile: recorder died. run: callrec fix-audio"
+  else
+    echo "idle"
+  fi
+  # Background transcriptions, with stale markers (killed by a reboot) swept as we go.
+  PEND=0
+  for m in "$DIR"/*/.transcribing; do
+    [ -f "$m" ] || continue
+    p="$(cat "$m" 2>/dev/null || true)"
+    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then
+      PEND=$((PEND+1))
+      echo "transcribing → $(basename "$(dirname "$m")") (pid $p)"
+    else
+      rm -f "$m"
+      echo "stalled transcription → $(basename "$(dirname "$m")") — re-run: callrec transcribe $(dirname "$m")"
+    fi
+  done
+  [ "$PEND" -gt 0 ] && echo "$PEND transcription(s) running in the background"
+
+  if command -v setout >/dev/null; then
+    OUT="$(setout)"
+    echo "output device → $OUT"
+    # ponytail: `&&` chains as the last statement make a healthy status exit 1. Explicit if.
+    if [ "$OUT" = "$CAPTURE_DEV" ] && [ ! -f "$PIDFILE" ]; then
+      echo "  ⚠ output is stuck on '$CAPTURE_DEV' (volume keys will be dead). run: callrec fix-audio"
+    fi
+  fi
+  exit 0
+  ;;
+
+fix-audio)
+  # ponytail: the recovery path for "it crashed and now my volume keys don't work".
+  rm -f "$PIDFILE" "$CURFILE"
+  if [ -f "$PREVOUT" ]; then
+    restore_output
+  elif command -v setout >/dev/null && [ "$(setout)" = "$CAPTURE_DEV" ]; then
+    setout "MacBook Pro Speakers" >/dev/null 2>&1 \
+      || echo "could not guess your speakers — pick one in System Settings → Sound" >&2
+  fi
+  echo "state cleared. output device → $(command -v setout >/dev/null && setout || echo '?')"
+  ;;
+
+prune)
+  shift
+  DAYS=90; AUDIO_ONLY=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --older-than) DAYS="$(echo "$2" | tr -cd '0-9')"; shift 2 ;;
+      --older-than=*) DAYS="$(echo "${1#*=}" | tr -cd '0-9')"; shift ;;
+      --audio-only) AUDIO_ONLY=1; shift ;;
+      --dry-run) DRY=1; shift ;;
+      *) die "unknown prune flag: $1" ;;
+    esac
+  done
+  # ponytail: transcripts are kilobytes and worth keeping forever; audio is 99% of the
+  # bytes and ~never re-read. Default prune drops audio only.
+  DRY="${DRY:-0}" "$PY" - "$DIR" "$DAYS" "$AUDIO_ONLY" "${DRY:-0}" <<'EOF'
+import json, os, shutil, sys, time
+root, days, audio_only, dry = sys.argv[1], int(sys.argv[2]), sys.argv[3] == "1", sys.argv[4] == "1"
+cutoff = time.time() - days * 86400
+freed = 0
+for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+    d = os.path.join(root, name)
+    mp = os.path.join(d, "meta.json")
+    if not os.path.isdir(d) or not os.path.exists(mp):
+        continue
+    try:
+        started = json.load(open(mp)).get("started_epoch") or os.path.getmtime(mp)
+    except (json.JSONDecodeError, OSError):
+        started = os.path.getmtime(mp)
+    if started >= cutoff:
+        continue
+    if audio_only:
+        for f in os.listdir(d):
+            if f.endswith((".m4a", ".wav")):
+                p = os.path.join(d, f)
+                freed += os.path.getsize(p)
+                print(f"{'would drop' if dry else 'dropped'} audio {name}/{f}")
+                if not dry:
+                    os.remove(p)
+    else:
+        freed += sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d))
+        print(f"{'would delete' if dry else 'deleted'} {name}")
+        if not dry:
+            shutil.rmtree(d)
+print(f"{freed / 1e6:.1f} MB {'reclaimable' if dry else 'reclaimed'}")
+EOF
+  [ "${DRY:-0}" = 1 ] || "$0" index >/dev/null
+  ;;
+
+*)
+  cat >&2 <<'USAGE'
+usage:
+  callrec start [-r] [label]   record a call (-r = in-person, mic only)
+  callrec stop                 stop, transcribe, merge, index
+  callrec transcribe <dir>     re-transcribe an existing call folder
+  callrec analyze <dir>        classify, then points, action items, sentiment (Claude)
+  callrec pdf <dir>            render analysis.md as analysis.pdf (offline)
+  callrec settings [key value] summary-language / interface-language (en he hi fr es it ar)
+  callrec status               recording? is the output device stuck?
+  callrec fix-audio            recover after a crash (restores output device)
+  callrec index                rebuild ~/Calls/INDEX.md
+  callrec prune [--older-than 90d] [--audio-only] [--dry-run]
+USAGE
+  exit 1
+  ;;
+esac
