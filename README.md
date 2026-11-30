@@ -120,19 +120,10 @@ Português · Русский · Türkçe · Nederlands · Polski · Україн
 
 ## ⚙️ How it works
 
-```mermaid
-flowchart LR
-  subgraph mac["🖥️ On your Mac"]
-    direction LR
-    mic["🎙️ Your mic"] --> ff["ffmpeg<br/>two tracks, one clock"]
-    sys["🔊 Call audio<br/>via BlackHole"] --> ff
-    ff --> wh["whisper.cpp<br/>language per side"]
-    wh --> tr["📝 transcript.txt<br/>Me / Them"]
-    sum["📄 analysis.pdf"]
-  end
-  tr --> cl["✨ Claude<br/>summary"]
-  cl --> sum
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works-light.svg" alt="On your Mac: your mic and the call audio (via BlackHole) go to ffmpeg as two tracks, whisper.cpp transcribes each side, giving transcript.txt. The transcript goes to Claude for the summary, which comes back as analysis.pdf.">
+</picture>
 
 macOS can only record inputs, and your speakers are an output. **BlackHole** loops the call
 audio back in, and FreeCallRecorder switches your output to the *Call Capture* device
