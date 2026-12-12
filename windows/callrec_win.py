@@ -504,8 +504,11 @@ def transcribe(calldir, whisper):
     call_lang = envd("CALLREC_CALL_LANG") or capture(PY + [SETTINGS, "call-language-code"],
                                                       "auto")
     ffmpeg = tool("ffmpeg", "CALLREC_FFMPEG") or ["ffmpeg"]
-    # absolute: whisper runs with cwd = the call folder
-    model, vad = os.path.abspath(MODEL), os.path.abspath(VAD_MODEL)
+    # absolute: whisper runs with cwd = the call folder. ponytail: whisper-cli takes a narrow
+    # (code-page) argv on Windows, so a model under a non-ASCII %USERPROFILE% would not open;
+    # short_path() hands it the 8.3 alias of such a path (unchanged everywhere else).
+    model = winplatform.short_path(os.path.abspath(MODEL))
+    vad = winplatform.short_path(os.path.abspath(VAD_MODEL))
     quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                  stderr=subprocess.DEVNULL, cwd=calldir)
     tracks = []
@@ -941,7 +944,8 @@ def setup_streams():
         if s is None:
             continue
         try:
-            s.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+            s.reconfigure(encoding="utf-8", errors="replace", line_buffering=True,
+                          newline="\n")
         except (AttributeError, ValueError, OSError):
             pass
 

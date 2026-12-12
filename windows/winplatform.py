@@ -570,3 +570,24 @@ def open_path(path):
     opener = "open" if sys.platform == "darwin" else "xdg-open"
     subprocess.Popen([opener, path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def short_path(path):
+    """The 8.3 short form of a non-ASCII path on Windows, so a narrow-argv program (whisper-cli)
+    can open it. ASCII paths, other platforms, and volumes with 8.3 names disabled: unchanged."""
+    if os.name != "nt":
+        return path
+    try:
+        path.encode("ascii")
+        return path
+    except UnicodeEncodeError:
+        pass
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf))
+        if 0 < n < len(buf):
+            return buf.value
+    except (OSError, AttributeError):
+        pass
+    return path

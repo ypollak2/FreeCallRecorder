@@ -318,5 +318,32 @@ class PathAndToolsTest(unittest.TestCase):
             tmp.cleanup()
 
 
+class ShortPathAndNewlineTest(unittest.TestCase):
+    def test_short_path_ascii_unchanged(self):
+        self.assertEqual(wp.short_path(HERE), HERE)
+
+    def test_short_path_non_ascii_still_opens(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            d = os.path.join(root, "\u05e9\u05d9\u05d7\u05d5\u05ea")   # Hebrew folder name
+            os.makedirs(d)
+            f = os.path.join(d, "model.bin")
+            with open(f, "wb") as fh:
+                fh.write(b"x")
+            got = wp.short_path(f)
+            if os.name != "nt":
+                self.assertEqual(got, f)
+            self.assertTrue(os.path.exists(got), got)
+
+    def test_cli_prints_lf_only(self):
+        # Git Bash scripts and the tray read callrec's output; a CRLF would leave "idle\r".
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            rc, out, err = helpers.run_cli(["status"], helpers.base_env(root))
+            self.assertEqual(rc, 0, err)
+            self.assertIn("idle", out)
+            self.assertNotIn("\r", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
