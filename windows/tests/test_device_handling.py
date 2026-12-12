@@ -165,7 +165,7 @@ def fake_pyaudio(world):
             raise IOError("no such device")
 
         def get_loopback_device_info_generator(self):
-            return iter([world.loop] if world.loop else [])
+            return iter([d for d in [world.loop] + getattr(world, "extra_loops", []) if d])
 
         def open(self, **kw):
             s = FakeStream(kw["input_device_index"])
@@ -240,6 +240,48 @@ class WasapiReopenTest(unittest.TestCase):
         self.b.check()                               # must not raise
         self.assertEqual(self.b.reopened, 1)
         self.assertIn("them", self.b.streams)
+
+
+class LoopbackPinTest(unittest.TestCase):
+    """CALLREC_LOOPBACK_DEV (A26): a substring of the output to loop back, instead of the default."""
+
+    def setUp(self):
+        self.world = World()
+        self.world.extra_loops = [{"index": 5, "name": "Headset (USB) [Loopback]",
+                                   "defaultSampleRate": 44100.0, "maxInputChannels": 2,
+                                   "isLoopbackDevice": True}]
+        self.names = {"in": "Mic", "out": "Speakers"}
+        for p in (mock.patch.dict(sys.modules, {"pyaudiowpatch": fake_pyaudio(self.world)}),
+                  mock.patch.object(recorder.winplatform, "default_input_name",
+                                    lambda: self.names["in"]),
+                  mock.patch.object(recorder.winplatform, "default_output_name",
+                                    lambda: self.names["out"]),
+                  mock.patch.object(sys, "stderr", io.StringIO())):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_default_output_without_the_variable(self):
+        b = recorder.WasapiBackend("call", env={})
+        self.assertEqual(b.probe()["loopback"], "Speakers [Loopback]")
+
+    def test_variable_picks_the_matching_device_case_insensitively(self):
+        b = recorder.WasapiBackend("call", env={"CALLREC_LOOPBACK_DEV": " headset "})
+        self.assertEqual(b.probe(), {"mic": "Mic", "loopback": "Headset (USB) [Loopback]"})
+
+    def test_no_match_means_no_loopback_not_the_default(self):
+        b = recorder.WasapiBackend("call", env={"CALLREC_LOOPBACK_DEV": "hdmi"})
+        self.assertIsNone(b.probe()["loopback"])
+
+    def test_pinned_loopback_is_not_reopened_when_the_default_output_changes(self):
+        b = recorder.WasapiBackend("call", env={"CALLREC_LOOPBACK_DEV": "headset"})
+        b.WATCH_EVERY = 0
+        b.formats()
+        b.start(lambda *a: None, lambda *a: None)
+        self.addCleanup(b.close)
+        self.assertEqual(b.streams["them"].dev, 5)
+        self.names["out"] = "Monitor"
+        b.check()
+        self.assertEqual(b.reopened, 0)
 
 
 # --------------------------------------------------------------------------- small fixes
