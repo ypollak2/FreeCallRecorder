@@ -390,9 +390,11 @@ def nt_expected(expected):
 
 def nt_actual(actual):
     """Windows `status` always reports the output device (the Mac prints it only when setout
-    is installed, which the hermetic test PATH never has): drop that one line."""
+    is installed, which the hermetic test PATH never has): drop that line, and the
+    missing-loopback hint under it (a runner without sound devices has no loopback)."""
     act = dict(actual)
-    act["stdout"] = re.sub(r"(?m)^output device → .*\n", "", act["stdout"] or "")
+    act["stdout"] = re.sub(r"(?m)^output device → .*\n(?:  ⚠ no loopback device .*\n)?", "",
+                           act["stdout"] or "")
     act["stdout"] = re.sub(r"state cleared\. output device → .*",
                            "state cleared. output device → ?", act["stdout"])
     return act

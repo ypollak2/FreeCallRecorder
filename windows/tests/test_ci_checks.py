@@ -4,7 +4,10 @@ the installer prints), and pins the installer's PowerShell 5.1 / cmd.exe constra
 cannot be run on a Mac."""
 
 import os
+import contextlib
+import io
 import re
+import socket
 import unittest
 
 import ci_checks
@@ -124,6 +127,77 @@ class InstallLogCheck(unittest.TestCase):
         self.assertIn('Say "   whisper-cli exists', ps1)
         self.assertIn("'ggml-tiny.bin'", ps1)
         self.assertIn("'ggml-silero-v5.1.2.bin'", ps1)
+
+
+class ConnectCheck(unittest.TestCase):
+    """The D09 offline proof rests on this probe: it must tell a reachable port from an
+    unreachable one in both directions, or a firewall that blocks nothing would pass."""
+
+    def run_main(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = ci_checks.main(list(argv))
+        return rc, out.getvalue()
+
+    def test_open_port(self):
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(16)                  # never accepted: the backlog must hold both probes
+        port = str(srv.getsockname()[1])
+        try:
+            self.assertEqual(self.run_main("connect", "127.0.0.1", port, "--expect", "open")[0], 0)
+            rc, out = self.run_main("connect", "127.0.0.1", port, "--expect", "blocked")
+            self.assertEqual(rc, 1)
+            self.assertIn("is reachable", out)
+        finally:
+            srv.close()
+
+    def test_unreachable_port(self):
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = str(s.getsockname()[1])
+        s.close()                       # nothing listens there now: connect is refused
+        rc, out = self.run_main("connect", "127.0.0.1", port, "--expect", "blocked",
+                                "--timeout", "3")
+        self.assertEqual(rc, 0)
+        self.assertIn("OK blocked", out)
+        rc, out = self.run_main("connect", "127.0.0.1", port, "--expect", "open",
+                                "--timeout", "3")
+        self.assertEqual(rc, 1)
+        self.assertIn("unreachable", out)
+
+
+class OfflineWorkflow(unittest.TestCase):
+    """windows.yml's D09 steps: blocked between the real-whisper step and the upload, the
+    transcription mirrors the online one, and the firewall is restored even on failure."""
+
+    def steps(self):
+        with open(os.path.join(os.path.dirname(WIN), ".github", "workflows", "windows.yml"),
+                  encoding="utf-8") as f:
+            text = f.read()
+        parts = re.split(r"(?m)^      - (?=name: |uses: )", text)[1:]
+        return [(re.match(r"(?:name|uses): (.*)", p).group(1).strip(), p) for p in parts]
+
+    def test_order_and_shape(self):
+        steps = self.steps()
+        names = [n for n, _ in steps]
+        online = names.index("Real whisper on the fixtures (callrec.cmd transcribe)")
+        block = names.index("Offline (D09) - block outbound network and prove the block")
+        run = names.index("Offline (D09) - real whisper with the network blocked")
+        restore = names.index("Offline (D09) - restore the firewall and prove network is back")
+        upload = names.index("Upload logs and transcripts")
+        self.assertTrue(online < block < run < restore < upload, names)
+        body = dict(steps)
+        self.assertEqual(
+            body[names[run]].split("run: ", 1)[1].strip(),
+            body[names[online]].split("run: ", 1)[1].strip().replace(
+                '"%CI_OUT%\\calls"', '"%CI_OUT%\\calls-offline"'))
+        self.assertNotIn("\n        env:", body[names[online]])   # nothing to mirror beyond ci_checks
+        self.assertIn("if: always()", body[names[restore]])
+        self.assertNotIn("if:", body[names[block]])
+        for probe in ("--expect open", "--expect blocked"):
+            self.assertIn(probe, body[names[block]])
+            self.assertIn(probe, body[names[restore]])
 
 
 class InstallerConstraints(unittest.TestCase):

@@ -1224,7 +1224,9 @@ def build_core(env=None):
     cdir = calls_dir(env)
     strings = Strings(cdir, strings_candidates(env))
     return TrayCore(
-        runner=CliRunner(env=dict(env)), strings=strings, calls_dir_path=cdir,
+        # status's loopback probe is for people reading it; the 5 s poll only counts lines
+        runner=CliRunner(env=dict(env, CALLREC_STATUS_PROBE="0")), strings=strings,
+        calls_dir_path=cdir,
         state_dir_path=state_dir(env), dialog=DialogRunner(env=dict(env)),
         alert=message_box, opener=_open_logged, volume=PycawVolume())
 

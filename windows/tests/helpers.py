@@ -248,6 +248,21 @@ def probe_duration(path):
         return None
 
 
+def end_recorder(env):
+    """Test teardown: kill a recorder still running in env's CALLREC_STATE, then clear its
+    state. fix-audio alone no longer does this -- it never touches a live recording."""
+    import winplatform
+    state = env["CALLREC_STATE"]
+    try:
+        pid = int(read_text(os.path.join(state, "callrec.pid")).strip())
+    except (OSError, ValueError):
+        pid = None
+    if pid is not None and winplatform.identity_matches(
+            os.path.join(state, "callrec.recorder.json"), pid):
+        winplatform.kill_tree(pid)
+    run_cli(["fix-audio"], env)
+
+
 class TempRoot:
     """A temp directory removed afterwards, even with a recorder still holding files."""
 

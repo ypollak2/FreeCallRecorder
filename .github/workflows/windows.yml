@@ -1,6 +1,7 @@
 # FreeCallRecorder on Windows: install the way a user does (windows\install.cmd), then prove
 # the installed product works -- unit suites, real whisper on committed speech, the
-# start/status/stop lifecycle, Git Bash, and a real Edge PDF.
+# start/status/stop lifecycle, Git Bash, a real Edge PDF, and real whisper again with outbound
+# network blocked (D09).
 #
 # Runners have no sound devices, so recording uses the `file` audio backend (it streams the
 # committed fixtures in real time); live mic + loopback is proven on a real PC
@@ -143,6 +144,146 @@ jobs:
 
       - name: PDF through real Edge (callrec.cmd pdf)
         run: python -X utf8 "%CHECKS%" pdf --cli "%USERPROFILE%\bin\callrec.cmd" --calls "%CI_OUT%\pdf"
+
+      # D09 "transcription is fully offline", measured instead of read off the code: the same
+      # real-whisper check, run again with outbound traffic blocked. Last before the upload, so
+      # a failure here cannot cost the lifecycle / Git Bash / PDF evidence.
+      # ponytail: not a bare `netsh advfirewall set allprofiles firewallpolicy
+      # blockinbound,blockoutbound` -- that also cuts the runner agent off from GitHub (live log,
+      # job heartbeat) and the job dies with "lost communication with the server". Instead the
+      # default outbound action becomes Block for every program, with Allow rules only for the
+      # programs that hold a connection out right now (the runner agent, the VM's own services),
+      # the runner's Runner.* processes and the Windows DNS client, and explicit Block rules
+      # (which beat any Allow rule) for every program transcription runs: the venv python, its
+      # base interpreter, the job's python, whisper-cli, ffmpeg. The probe has to connect
+      # before, fail during (python by rule, pwsh by the default policy alone), and connect again
+      # after: a block that blocks nothing proves nothing.
+      - name: Offline (D09) - block outbound network and prove the block
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false   # a probe's exit code is read below
+          $group = 'callrec-ci-offline'
+          $venvPy = "$env:LOCALAPPDATA\FreeCallRecorder\venv\Scripts\python.exe"
+          # by address: the probes test the packet filter, not name resolution
+          $ip = ([Net.Dns]::GetHostAddresses('github.com') |
+                 Where-Object AddressFamily -eq 'InterNetwork' | Select-Object -First 1).IPAddressToString
+          if (-not $ip) { throw 'could not resolve github.com before the block' }
+          "CI_PROBE_IP=$ip" >> $env:GITHUB_ENV
+          function Test-PwshReach {
+            $c = [Net.Sockets.TcpClient]::new()
+            try { $c.ConnectAsync($ip, 443).Wait(8000) } catch { $false } finally { $c.Dispose() }
+          }
+
+          "--- before: the network must be reachable, or the block below proves nothing"
+          & $venvPy -X utf8 $env:CHECKS connect $ip 443 --expect open
+          if ($LASTEXITCODE -ne 0) { throw 'baseline: the venv python cannot reach github.com' }
+          if (-not (Test-PwshReach)) { throw 'baseline: pwsh cannot reach github.com' }
+
+          # the restore step puts back exactly this
+          Get-NetFirewallProfile | ForEach-Object {
+            [pscustomobject]@{ Name = $_.Name; Enabled = "$($_.Enabled)"; Out = "$($_.DefaultOutboundAction)" }
+          } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $env:RUNNER_TEMP 'firewall-before.json')
+          "--- firewall before"
+          Get-NetFirewallProfile -PolicyStore ActiveStore | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+
+          $basePy = (& $venvPy -c 'import sys; print(sys._base_executable)').Trim()
+          $block = @($venvPy, $basePy, (Get-Command python).Source,
+                     "$env:LOCALAPPDATA\FreeCallRecorder\whisper\whisper-cli.exe",
+                     "$env:LOCALAPPDATA\FreeCallRecorder\ffmpeg\bin\ffmpeg.exe") +
+                   @((Get-Command ffmpeg, whisper-cli -All -CommandType Application -ErrorAction SilentlyContinue).Source)
+          $block = @($block | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Sort-Object -Unique)
+          $self = (Get-Process -Id $PID).Path
+
+          $owners = @(Get-NetTCPConnection -ErrorAction SilentlyContinue |
+                      Where-Object { "$($_.State)" -in 'Established', 'SynSent' -and
+                                     $_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0$|::$)' }).OwningProcess
+          $runner = @(Get-Process -Name Runner.Listener, Runner.Worker -ErrorAction SilentlyContinue).Id
+          $allow = @(@($owners) + @($runner) | Sort-Object -Unique |
+                     ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).Path } |
+                     Where-Object { $_ -and $_ -ne $self -and $block -notcontains $_ } | Sort-Object -Unique)
+          if (-not ($allow | Where-Object { $_ -like '*\Runner.Worker.exe' })) {
+            throw 'Runner.Worker.exe not found: blocking now would cut the runner off from GitHub'
+          }
+
+          foreach ($p in $allow) {
+            "allow out: $p"
+            $null = New-NetFirewallRule -Group $group -DisplayName "callrec-ci allow $p" -Direction Outbound -Action Allow -Program $p
+          }
+          foreach ($proto in 'UDP', 'TCP') {
+            $null = New-NetFirewallRule -Group $group -DisplayName "callrec-ci allow DNS $proto" -Direction Outbound -Action Allow `
+              -Program "$env:SystemRoot\System32\svchost.exe" -Service Dnscache -Protocol $proto -RemotePort 53
+          }
+          foreach ($p in $block) {
+            "BLOCK out: $p"
+            $null = New-NetFirewallRule -Group $group -DisplayName "callrec-ci block $p" -Direction Outbound -Action Block -Program $p
+          }
+          # rules first, then the default: a connection the runner holds is never without a rule
+          Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block
+          "--- firewall now"
+          $now = Get-NetFirewallProfile -PolicyStore ActiveStore
+          $now | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+          if ($now | Where-Object { "$($_.Enabled)" -ne 'True' -or "$($_.DefaultOutboundAction)" -ne 'Block' }) {
+            throw 'the active firewall policy did not take the outbound block'
+          }
+
+          "--- during: every probe must fail"
+          foreach ($py in @($block | Where-Object { $_ -like '*\python.exe' })) {   # the venv one too
+            & $py -X utf8 $env:CHECKS connect $ip 443 --expect blocked
+            if ($LASTEXITCODE -ne 0) { throw "$py still reaches the network" }
+          }
+          if (Test-PwshReach) { throw "pwsh (no rule of its own) still reaches ${ip}:443 -- the default block is not in force" }
+          "pwsh connect ${ip}:443 failed: OK blocked by the default policy"
+          $web = $true
+          try { $null = Invoke-WebRequest https://github.com -UseBasicParsing -TimeoutSec 15 } catch { $web = $false; "pwsh https://github.com: $($_.Exception.Message)" }
+          if ($web) { throw 'pwsh still fetches https://github.com -- the default block is not in force' }
+          "OK the network is blocked"
+
+      - name: Offline (D09) - real whisper with the network blocked
+        id: offline-run
+        timeout-minutes: 20
+        run: python -X utf8 "%CHECKS%" transcribe --cli "%USERPROFILE%\bin\callrec.cmd" --calls "%CI_OUT%\calls-offline"
+
+      - name: Offline (D09) - restore the firewall and prove network is back
+        if: always()
+        shell: pwsh
+        env:
+          RUN_OUTCOME: ${{ steps.offline-run.outcome }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $saved = Join-Path $env:RUNNER_TEMP 'firewall-before.json'
+          if (-not (Test-Path -LiteralPath $saved)) { 'the block step changed nothing; nothing to restore'; exit 0 }
+          $venvPy = "$env:LOCALAPPDATA\FreeCallRecorder\venv\Scripts\python.exe"
+          $ip = $env:CI_PROBE_IP
+          $bad = @()
+          try {
+            if ($env:RUN_OUTCOME -in 'success', 'failure') {
+              # still blocked after whisper ran: the block held for the whole transcription
+              "--- after transcription, before restoring: still blocked"
+              & $venvPy -X utf8 $env:CHECKS connect $ip 443 --expect blocked
+              if ($LASTEXITCODE -ne 0) { $bad += 'the block was no longer in force after the transcription' }
+            }
+          } finally {
+            try {
+              foreach ($p in (Get-Content -Raw $saved | ConvertFrom-Json)) {
+                Set-NetFirewallProfile -Name $p.Name -Enabled $p.Enabled -DefaultOutboundAction $p.Out
+              }
+              # only once the default is back: dropping the runner's Allow rules earlier cuts it off
+              Remove-NetFirewallRule -Group 'callrec-ci-offline' -ErrorAction SilentlyContinue
+            } catch { $bad += "restoring the firewall failed: $_" }
+          }
+          "--- firewall restored"
+          Get-NetFirewallProfile -PolicyStore ActiveStore | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+          if (Get-NetFirewallRule -Group 'callrec-ci-offline' -ErrorAction SilentlyContinue) { $bad += 'callrec-ci rules are left behind' }
+          "--- after: the network must be back"
+          & $venvPy -X utf8 $env:CHECKS connect $ip 443 --expect open
+          if ($LASTEXITCODE -ne 0) { $bad += 'the venv python still cannot reach github.com' }
+          try { $null = Invoke-WebRequest https://github.com -UseBasicParsing -TimeoutSec 30; 'pwsh https://github.com: OK' }
+          catch { $bad += "pwsh cannot fetch https://github.com: $($_.Exception.Message)" }
+          if ($bad) { $bad | ForEach-Object { "CHECK FAILED: $_" }; exit 1 }
+          'OK firewall restored, network back'
+          exit 0
 
       # ------------------------------------------------------------------ evidence
 

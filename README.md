@@ -92,8 +92,8 @@ the same as on the Mac. What differs:
 | BlackHole driver + *Call Capture* device; output switched during a call | Nothing to install or switch: **WASAPI loopback** records whatever plays on the default output |
 | Volume keys dead while recording | Volume keys keep working |
 | Menu bar dot | **Tray icon** (same menu; the timer is in its tooltip). Windows 11 may hide it behind `^` — drag it onto the taskbar |
-| `callrec fix-audio` restores the output device | Clears stale recorder state and reports the output device (nothing was switched) |
-| `callrec status` warns when the output is stuck | Last line: `output device → <name> (loopback ok)` |
+| `callrec fix-audio` restores the output device | Clears stale recorder state and reports the output device (nothing was switched); a recording still running is left alone (`callrec stop` ends it) |
+| `callrec status` warns when the output is stuck | Reports `output device → <name> (loopback ok: <device>)`, or `(loopback missing)` and how to fix it |
 | Mic permission prompt | *Settings › Privacy & security › Microphone › Let desktop apps access your microphone* must be on; `callrec stop` warns when a track got no sound |
 | Notifications | Windows toasts |
 

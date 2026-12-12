@@ -7,6 +7,7 @@
     python ci_checks.py transcribe --cli CMD --calls DIR [--ffmpeg PATH]
     python ci_checks.py lifecycle  --cli CMD --calls DIR [--state DIR]
     python ci_checks.py pdf        --cli CMD --calls DIR
+    python ci_checks.py connect HOST PORT --expect open|blocked
 
 --cli is the callrec command: a program path (Windows CI: the installed
 %USERPROFILE%\\bin\\callrec.cmd, which is what is under test) or a JSON argv (the Mac:
@@ -24,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -225,6 +227,33 @@ def cmd_transcribe(a):
     print(f"OK transcript: {info}")
 
 
+def check_connect(host, port, expect, timeout=8.0):
+    """One TCP connect from *this* interpreter -- run it with the python under test (the venv
+    one callrec uses) to learn whether that program can reach the network. Exit 0 means the
+    expectation held, so a pwsh step can treat any non-zero as failure."""
+    # ponytail: a venv python.exe on Windows is a launcher that re-runs the base interpreter;
+    # the socket belongs to the base one, so name both
+    who = sys.executable
+    base = getattr(sys, "_base_executable", who)
+    if base and os.path.normcase(base) != os.path.normcase(who):
+        who = f"{who} (runs {base})"
+    try:
+        s = socket.create_connection((host, port), timeout=timeout)
+    except OSError as e:
+        # WinError 10013 (WSAEACCES) is the signature of a Windows Firewall block
+        code = getattr(e, "winerror", None) or e.errno
+        print(f"{who}: connect {host}:{port} failed: [{code}] {e}")
+        if expect == "open":
+            fail(f"{host}:{port} is unreachable but should be open")
+        print(f"OK blocked: {host}:{port}")
+        return
+    s.close()
+    print(f"{who}: connect {host}:{port} succeeded")
+    if expect == "blocked":
+        fail(f"{host}:{port} is reachable -- the network block is not in force for this program")
+    print(f"OK open: {host}:{port}")
+
+
 def cmd_lifecycle(a):
     """start -> status -> stop -> transcript -> status, with the file audio backend (CI has no
     sound devices) streaming the fixtures in real time, and real whisper at the end."""
@@ -319,6 +348,11 @@ def main(argv=None):
     p.add_argument("run", choices=["first", "again", "no-login"])
     for name in ("exists", "absent"):
         sub.add_parser(name).add_argument("path")
+    p = sub.add_parser("connect")
+    p.add_argument("host")
+    p.add_argument("port", type=int)
+    p.add_argument("--expect", required=True, choices=["open", "blocked"])
+    p.add_argument("--timeout", type=float, default=8.0)
     for name in ("transcribe", "lifecycle", "pdf"):
         p = sub.add_parser(name)
         p.add_argument("--cli", required=True)
@@ -352,6 +386,8 @@ def main(argv=None):
             cmd_lifecycle(a)
         elif a.cmd == "pdf":
             cmd_pdf(a)
+        elif a.cmd == "connect":
+            check_connect(a.host, a.port, a.expect, a.timeout)
     except CheckFailed as e:
         print(f"CHECK FAILED: {e}", flush=True)
         return 1

@@ -90,7 +90,7 @@ class LifecycleTest(unittest.TestCase):
         self.others = []
 
     def tearDown(self):
-        helpers.run_cli(["fix-audio"], self.env)        # kills a recorder still running
+        helpers.end_recorder(self.env)                  # kills a recorder still running
         for p in self.others:
             if p.poll() is None:
                 p.kill()
@@ -216,7 +216,7 @@ class LifecycleTest(unittest.TestCase):
         rc, out = self.start()
         d1 = self.recording_dir(out)
         self.assertTrue(d1.endswith("-call"), d1)
-        self.cli("fix-audio")
+        helpers.end_recorder(self.env)
         rc, out = self.start("call")
         d2 = self.recording_dir(out)
         if os.path.basename(d2)[:15] == os.path.basename(d1)[:15]:   # same minute
@@ -400,19 +400,57 @@ class LifecycleTest(unittest.TestCase):
         rc, out, _ = self.cli("status")
         self.assertEqual(out.splitlines()[0], "STALE pidfile: recorder died. run: callrec fix-audio")
         if helpers.IS_NT:
-            self.assertRegex(out.splitlines()[-1], r"^output device → .* \(loopback (ok|unknown)\)$")
+            # the file backend's probe always has a (fake) loopback
+            self.assertRegex(out.splitlines()[-1],
+                             r"^output device → .* \(loopback ok: fake loopback \(them\.wav\)\)$")
 
-    def test_fix_audio_kills_our_orphan_and_clears_state(self):
-        self.record(0.5, "orphan")
+    def test_fix_audio_leaves_a_live_recording_alone(self):
+        """VERIFY F2: tray › Fix audio mid-call used to kill the recorder (both m4a files
+        without a moov atom, no transcript, status idle). Now the call survives it."""
+        d = self.record(2.0, "midcall")
         pid = self.recorder_pid()
-        self.assertTrue(wp.pid_alive(pid))
+        before = {n: helpers.read_bytes(os.path.join(self.state, n))
+                  for n in ("callrec.pid", "callrec.current", "callrec.recorder.json")}
+        rc, out, err = self.cli("fix-audio")
+        self.assertEqual(rc, 0, err)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], f"still recording → {d} (pid {pid}) "
+                                   "— left running. to end it: callrec stop")
+        if helpers.IS_NT:
+            self.assertRegex(lines[1], r"^output device → .+$")
+        else:
+            self.assertEqual(lines[1], "output device → ?")
+        self.assertEqual(len(lines), 2, out)
+        time.sleep(1.0)
+        self.assertTrue(wp.pid_alive(pid), "fix-audio killed a live recording")
+        for n, b in before.items():
+            self.assertEqual(helpers.read_bytes(os.path.join(self.state, n)), b, n)
+        rc, out, _ = self.cli("status")
+        self.assertEqual(out.splitlines()[0], f"recording → {d} (pid {pid})")
+        time.sleep(1.0)
+        rc, out, err = self.cli("stop")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.splitlines()[0], f"saved → {d}")
+        for t in ("me", "them"):
+            dur = helpers.probe_duration(os.path.join(d, t + ".m4a"))
+            self.assertIsNotNone(dur, f"{t}.m4a is not a valid file (moov missing?)")
+            self.assertGreater(dur, 3.0, (t, dur))
+        transcript = helpers.read_text(os.path.join(d, "transcript.txt"))
+        self.assertIn("Me:", transcript)
+        self.assertIn("Them:", transcript)
+        self.assertEqual(self.state_files(), [])
+
+    def test_fix_audio_clears_a_dead_recorders_state(self):
+        self.record(0.5, "crashed")
+        pid = self.recorder_pid()
+        wp.kill_tree(pid)
+        self.assertTrue(wait_for(lambda: not wp.pid_alive(pid), 10))
         rc, out, err = self.cli("fix-audio")
         self.assertEqual(rc, 0, err)
         if helpers.IS_NT:
             self.assertRegex(out, r"^state cleared\. output device → .+\n$")
         else:
             self.assertEqual(out, "state cleared. output device → ?\n")
-        self.assertTrue(wait_for(lambda: not wp.pid_alive(pid), 10), "orphan recorder survived")
         self.assertEqual(self.state_files(), [])
         rc, out, _ = self.cli("status")
         self.assertEqual(out.splitlines()[0], "idle")

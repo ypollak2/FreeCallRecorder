@@ -850,6 +850,15 @@ class RunnerTest(CoreTestBase):
         finally:
             wp.kill_tree(int(m.group(1)))
 
+    def test_production_runner_skips_the_status_loopback_probe(self):
+        """VERIFY F5: the 5 s status poll must not start a PortAudio probe each time."""
+        env = {"CALLREC_DIR": os.path.join(self.root, "Calls"),
+               "CALLREC_STATE": os.path.join(self.root, "state"), "PATH": os.defpath}
+        core = tray.build_core(env)
+        self.assertEqual(core.runner.env["CALLREC_STATUS_PROBE"], "0")
+        self.assertNotIn("CALLREC_STATUS_PROBE", env)
+        self.assertNotIn("CALLREC_STATUS_PROBE", core.dialog.env)
+
     def test_runner_argv_and_flags(self):
         """E13/E19: [python, -X utf8, callrec_win.py, ...] -- never callrec.cmd -- with
         stdin DEVNULL, stdout a file, stderr merged, CREATE_NO_WINDOW on Windows."""
@@ -1006,7 +1015,7 @@ class RealCliTest(CoreTestBase):
         self.cli = tray.CliRunner(python=sys.executable, env=self.env)
 
     def tearDown(self):
-        self.cli(["fix-audio"])                       # kills a recorder still running
+        helpers.end_recorder(self.env)                # kills a recorder still running
         super().tearDown()
 
     def real_core(self, **env):

@@ -356,8 +356,7 @@ def cmd_start(args):
         except OSError:
             pass
         err("No loopback device — the other side of the call would not be recorded.")
-        err("  fix:  pick an output device in Settings → System → Sound "
-            "(or set CALLREC_LOOPBACK_DEV)")
+        err("  fix:  " + LOOPBACK_FIX)
         err(f"  or:   callrec start -r {label}   (in-person / mic-only, on purpose)")
         raise Die(1)
 
@@ -380,10 +379,24 @@ def cmd_start(args):
     return 0
 
 
-def probe_devices(mode):
+LOOPBACK_FIX = "pick an output device in Settings → System → Sound (or set CALLREC_LOOPBACK_DEV)"
+
+
+def loopback_check():
+    """status's word for the loopback `start` would record: ("ok", device) / ("missing", None)
+    / ("unknown", None) when it cannot be probed (no PyAudioWPatch, PortAudio error, timeout)."""
+    probe = probe_devices("call", timeout=15)
+    if probe.get("loopback"):
+        return "ok", probe["loopback"]
+    if probe.get("error") or "loopback" not in probe:
+        return "unknown", None
+    return "missing", None
+
+
+def probe_devices(mode, timeout=60):
     try:
         p = winplatform.run(PY + [RECORDER, "--probe", "--mode", mode],
-                            stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+                            stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
         res = json.loads(p.stdout.decode("utf-8", "replace") or "{}")
         return res if isinstance(res, dict) else {}
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
@@ -818,8 +831,16 @@ def cmd_status(args):
         # No output switching on Windows, so "stuck output" cannot happen; what can go wrong
         # is that there is no output to loop back at all.
         name = winplatform.default_output_name()
-        out(f"output device → {name} "
-            + ("(loopback ok)" if name != "?" else "(loopback unknown)"))
+        # ponytail: the tray polls status every 5 s and never shows this line, so it sets
+        # CALLREC_STATUS_PROBE=0 -- a PortAudio probe in a fresh process each time is not cheap.
+        if envd("CALLREC_STATUS_PROBE", "1") == "0":
+            out(f"output device → {name}")
+        else:
+            word, dev = loopback_check()
+            out(f"output device → {name} (loopback {word}{': ' + dev if dev else ''})")
+            if word == "missing":
+                out("  ⚠ no loopback device — the other side of a call would not be recorded. "
+                    "fix: " + LOOPBACK_FIX)
     elif shutil.which("setout"):
         dev = winplatform.default_output_name()
         out(f"output device → {dev}")
@@ -830,18 +851,24 @@ def cmd_status(args):
 
 
 def cmd_fix_audio(args):
-    # The recovery path: clear the state files, and kill a recorder orphaned by a crashed
-    # tray or terminal -- but only if it is provably ours (identity file), never a stranger
-    # that inherited the pid.
-    if recorder_running():
-        winplatform.kill_tree(recorder_pid()[0])
-    rm_f(PIDFILE, CURFILE, IDFILE, STOPFILE)
+    # The recovery path: clear the state files a dead recorder left behind. A LIVE recorder
+    # that is provably ours is a call in progress, never an orphan: the detached recorder
+    # outlives a crashed tray or terminal and `callrec stop` still finishes it. Killing it
+    # here left both m4a files without a moov atom (unplayable) and no transcript, so it and
+    # its state files are left alone (bin/callrec's fix-audio never kills anything either).
+    live = recorder_running()
+    if live:
+        cur = read_text(CURFILE)
+        out(f"still recording → {'?' if cur is None else cur} (pid {recorder_pid()[1]}) "
+            "— left running. to end it: callrec stop")
+    else:
+        rm_f(PIDFILE, CURFILE, IDFILE, STOPFILE)
     restore_output()
     if IS_NT:
         name = winplatform.default_output_name()
     else:
         name = winplatform.default_output_name() if shutil.which("setout") else "?"
-    out(f"state cleared. output device → {name}")
+    out(f"{'' if live else 'state cleared. '}output device → {name}")
     return 0
 
 

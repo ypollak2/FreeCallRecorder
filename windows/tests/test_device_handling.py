@@ -8,6 +8,7 @@ uses, so a test fails if the code goes back to the old behaviour.
 """
 
 import io
+import json
 import os
 import sys
 import threading
@@ -282,6 +283,93 @@ class LoopbackPinTest(unittest.TestCase):
         self.names["out"] = "Monitor"
         b.check()
         self.assertEqual(b.reopened, 0)
+
+
+class StatusLoopbackTest(unittest.TestCase):
+    """VERIFY F5 / A22: on Windows `status` reports the loopback `start` would record --
+    ok (with the device) / missing (with start's fix hint) / unknown when it cannot probe.
+    The probe is recorder.py --probe run in-process against the fake PortAudio, exactly
+    what probe_devices() runs as a child and parses."""
+
+    def setUp(self):
+        self.world = World()
+        self.mods = {"pyaudiowpatch": fake_pyaudio(self.world)}
+        tmp = helpers.TempRoot("callrec-status-")
+        self.addCleanup(tmp.cleanup)
+        nothing = os.path.join(tmp.path, "absent")        # no calls, no pidfile: "idle"
+        for p in (mock.patch.object(callrec_win, "IS_NT", True),
+                  mock.patch.object(callrec_win, "DIR", nothing),
+                  mock.patch.object(callrec_win, "PIDFILE", nothing),
+                  mock.patch.object(callrec_win.winplatform, "default_output_name",
+                                    lambda: "Speakers"),
+                  mock.patch.object(recorder.winplatform, "default_input_name", lambda: "Mic"),
+                  mock.patch.object(callrec_win, "probe_devices", self.probe),
+                  mock.patch.dict(os.environ, {"CALLREC_AUDIO_BACKEND": "wasapi",
+                                               "CALLREC_STATUS_PROBE": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+        os.environ.pop("CALLREC_LOOPBACK_DEV", None)
+        self.calls = []
+
+    def probe(self, mode, timeout=60):
+        self.calls.append((mode, timeout))
+        buf = io.StringIO()
+        with mock.patch.dict(sys.modules, self.mods), mock.patch.object(sys, "stdout", buf):
+            recorder.main(["--probe", "--mode", mode])
+        return json.loads(buf.getvalue())
+
+    def device_line(self):
+        buf = io.StringIO()
+        with mock.patch.object(sys, "stdout", buf):
+            self.assertEqual(callrec_win.cmd_status([]), 0)
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(lines[0], "idle")
+        return lines[1:]
+
+    def test_ok_names_the_device_it_would_record(self):
+        self.assertEqual(self.device_line(),
+                         ["output device → Speakers (loopback ok: Speakers [Loopback])"])
+        self.assertEqual(self.calls, [("call", 15)])
+
+    def test_missing_prints_start_fix_hint(self):
+        self.world.loop = None
+        self.assertEqual(self.device_line(), [
+            "output device → Speakers (loopback missing)",
+            "  ⚠ no loopback device — the other side of a call would not be recorded. fix: "
+            "pick an output device in Settings → System → Sound (or set CALLREC_LOOPBACK_DEV)"])
+
+    def test_pinned_device_absent_is_missing(self):
+        os.environ["CALLREC_LOOPBACK_DEV"] = "hdmi"
+        self.addCleanup(os.environ.pop, "CALLREC_LOOPBACK_DEV", None)
+        self.assertEqual(self.device_line()[0], "output device → Speakers (loopback missing)")
+
+    def test_no_pyaudiowpatch_is_unknown(self):
+        self.mods = {"pyaudiowpatch": None}             # import raises ImportError
+        self.assertEqual(self.device_line(), ["output device → Speakers (loopback unknown)"])
+
+    def test_probe_timeout_or_crash_is_unknown_not_a_hang(self):
+        def boom(*a, **kw):
+            raise callrec_win.subprocess.TimeoutExpired(a[0], kw.get("timeout"))
+        with mock.patch.object(callrec_win, "probe_devices", self.real_probe_devices), \
+                mock.patch.object(callrec_win.winplatform, "run", boom):
+            self.assertEqual(self.device_line(), ["output device → Speakers (loopback unknown)"])
+        empty = types.SimpleNamespace(stdout=b"")          # recorder died before printing
+        with mock.patch.object(callrec_win, "probe_devices", self.real_probe_devices), \
+                mock.patch.object(callrec_win.winplatform, "run", lambda *a, **kw: empty):
+            self.assertEqual(self.device_line(), ["output device → Speakers (loopback unknown)"])
+
+    real_probe_devices = staticmethod(callrec_win.probe_devices)
+
+    def test_tray_skips_the_probe(self):
+        os.environ["CALLREC_STATUS_PROBE"] = "0"
+        self.assertEqual(self.device_line(), ["output device → Speakers"])
+        self.assertEqual(self.calls, [])
+
+    def test_non_windows_status_is_unchanged(self):
+        with mock.patch.object(callrec_win, "IS_NT", False), \
+                mock.patch.object(callrec_win.shutil, "which", lambda n: None):
+            self.assertEqual(self.device_line(), [])
+        self.assertEqual(self.calls, [])
 
 
 # --------------------------------------------------------------------------- small fixes
