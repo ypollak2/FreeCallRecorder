@@ -167,7 +167,8 @@ jobs:
       # blockinbound,blockoutbound` -- that also cuts the runner agent off from GitHub (live log,
       # job heartbeat) and the job dies with "lost communication with the server". Instead the
       # default outbound action becomes Block for every program, with Allow rules only for the
-      # programs that hold a connection out right now (the runner agent, the VM's own services),
+      # programs that hold a connection out right now (the runner agent, the VM's own services --
+      # this can be svchost.exe as a whole program, so DNS and other OS services stay reachable),
       # the runner's Runner.* processes and the Windows DNS client, and explicit Block rules
       # (which beat any Allow rule) for every program transcription runs: the venv python, its
       # base interpreter, the job's python, whisper-cli, ffmpeg. The probe has to connect
