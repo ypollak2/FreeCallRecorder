@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "gist",
+    "<CALLS>/2026-08-14_1000-gist"
+  ],
+  "case": "gist_no_transcript",
+  "files": {},
+  "rc": 0,
+  "stderr": "no transcript to summarise\n",
+  "stdout": ""
+}

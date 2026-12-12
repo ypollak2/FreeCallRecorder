@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "gist",
+    "<CALLS>/2026-08-14_1000-gist"
+  ],
+  "case": "gist_timeout",
+  "files": {
+    "Calls/2026-08-14_1000-gist/meta.json": "{\n  \"label\": \"2026-08-14_1000-gist\",\n  \"mode\": \"call\",\n  \"tracks\": {\n    \"me\": \"me.m4a\",\n    \"them\": \"them.m4a\"\n  },\n  \"started_at\": \"2026-08-14T10:00:00+01:00\",\n  \"started_epoch\": 1786694400,\n  \"duration_seconds\": 1800,\n  \"callrec_version\": 2,\n  \"gist\": \"\"\n}\n"
+  },
+  "rc": 0,
+  "stderr": "gist timed out after 1s — leaving it empty\ngist empty (model gave nothing usable)\n",
+  "stdout": ""
+}

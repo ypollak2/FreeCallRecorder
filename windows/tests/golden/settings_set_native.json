@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "settings",
+    "summary-language",
+    "עברית"
+  ],
+  "case": "settings_set_native",
+  "files": {
+    "Calls/settings.json": "{\n  \"summary_language\": \"he\"\n}\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "summary-language → he Hebrew\n"
+}

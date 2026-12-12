@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "settings"
+  ],
+  "case": "settings_show_env",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "summary-language     en  English (English)\ninterface-language   en  English (English)\ncall-language        auto  (whisper detects it)\n(CALLREC_ANALYSIS_LANG=French overrides summary-language)\navailable: en English, he עברית, hi हिन्दी, fr Français, es Español, it Italiano, ar العربية, zh 简体中文, ja 日本語, ko 한국어, de Deutsch, pt Português (Brasil), ru Русский, tr Türkçe, nl Nederlands, pl Polski, uk Українська, vi Tiếng Việt, id Bahasa Indonesia, th ไทย, bn বাংলা, ta தமிழ், sv Svenska, el Ελληνικά, cs Čeština, ro Română, hu Magyar\n"
+}

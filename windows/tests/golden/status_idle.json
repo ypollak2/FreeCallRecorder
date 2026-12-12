@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "status"
+  ],
+  "case": "status_idle",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "idle\n"
+}

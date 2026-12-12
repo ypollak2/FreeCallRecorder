@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "gist",
+    "<CALLS>/2026-08-14_1000-gist"
+  ],
+  "case": "gist_model_env",
+  "files": {
+    "ollama.log": "[\"run\", \"--think=false\", \"--hidethinking\", \"--nowordwrap\", \"tiny:1b\"]\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "gist → Budget review: shipping moved to Friday, pricing revisited next month\n"
+}

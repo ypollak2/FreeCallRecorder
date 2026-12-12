@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "analyze",
+    "<CALLS>/2026-08-14_1500-analysis"
+  ],
+  "case": "analyze_module_fails",
+  "files": {
+    "calls.log": "{\"tag\": \"analyze-call\", \"argv\": [\"<ROOT>/Calls/2026-08-14_1500-analysis\", \"--lang\", \"English\"]}\n"
+  },
+  "rc": 3,
+  "stderr": "",
+  "stdout": "",
+  "tree": [
+    "calls.log",
+    "Calls/2026-08-14_1500-analysis/meta.json",
+    "Calls/2026-08-14_1500-analysis/transcript.txt"
+  ]
+}

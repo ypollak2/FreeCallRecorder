@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "pdf"
+  ],
+  "case": "pdf_usage",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage: callrec pdf <call-dir>\n",
+  "stdout": ""
+}

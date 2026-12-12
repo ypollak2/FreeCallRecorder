@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "status"
+  ],
+  "case": "status_markers",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "idle\ntranscribing → 2026-08-14_1000-live (pid PID)\nstalled transcription → 2026-08-14_1100-dead — re-run: callrec transcribe <ROOT>/Calls/2026-08-14_1100-dead\nstalled transcription → 2026-08-14_1200-garbage — re-run: callrec transcribe <ROOT>/Calls/2026-08-14_1200-garbage\n1 transcription(s) running in the background\n",
+  "tree": [
+    "Calls/2026-08-14_1000-live/.transcribing",
+    "Calls/2026-08-14_1000-live/meta.json",
+    "Calls/2026-08-14_1100-dead/meta.json",
+    "Calls/2026-08-14_1200-garbage/meta.json",
+    "Calls/2026-08-14_1300-quiet/meta.json"
+  ]
+}

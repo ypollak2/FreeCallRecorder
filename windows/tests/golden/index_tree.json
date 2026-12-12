@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "index"
+  ],
+  "case": "index_tree",
+  "files": {
+    "Calls/INDEX.md": "# Call index\n\n4 call(s). Newest last. Rebuild with `callrec index`.\nSee CLAUDE.md in this folder for the file layout.\n\n- `2026-08-14 10:00` · 30m · [2026-08-14_1000-acme-diligence](2026-08-14_1000-acme-diligence/transcript.txt) · call · sales · [analysis](2026-08-14_1000-acme-diligence/analysis.md) · Valuation set at forty million; follow-up Friday\n- `2026-08-14 11:00` · 13s · [2026-08-14_1100-standup](2026-08-14_1100-standup/transcript.txt) · room · _no summary_\n- `2026-08-14 12:00` · 2h02m · [Long one: שלום](2026-08-14_1200-long/transcript.txt) · call · _no summary_\n- `` · 0s · [2026-08-14_1300-nolabel](2026-08-14_1300-nolabel/transcript.txt) · call · _no summary_\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "4 call(s) indexed\n"
+}

@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "fix-audio"
+  ],
+  "case": "fix_audio_clears",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "state cleared. output device → ?\n",
+  "tree": [
+    "Calls/2026-08-14_1000-live/.transcribing",
+    "Calls/2026-08-14_1000-live/meta.json",
+    "Calls/2026-08-14_1100-dead/.transcribing",
+    "Calls/2026-08-14_1100-dead/meta.json",
+    "Calls/2026-08-14_1200-garbage/.transcribing",
+    "Calls/2026-08-14_1200-garbage/meta.json",
+    "Calls/2026-08-14_1300-quiet/meta.json"
+  ]
+}

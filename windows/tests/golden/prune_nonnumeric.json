@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "prune",
+    "--older-than",
+    "abc"
+  ],
+  "case": "prune_nonnumeric",
+  "files": {},
+  "rc": 1,
+  "stderr": "ValueError: invalid literal for int() with base 10: ''\n",
+  "stdout": "",
+  "tree": [
+    "Calls/2019-01-01_0900-ancient/me.m4a",
+    "Calls/2019-01-01_0900-ancient/me.wav",
+    "Calls/2019-01-01_0900-ancient/meta.json",
+    "Calls/2019-01-01_0900-ancient/them.m4a",
+    "Calls/2019-01-01_0900-ancient/transcript.txt",
+    "Calls/2019-02-01_0900-old-room/meta.json",
+    "Calls/2019-02-01_0900-old-room/room.m4a",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

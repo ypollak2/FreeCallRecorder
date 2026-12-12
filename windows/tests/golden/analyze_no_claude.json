@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "analyze",
+    "<CALLS>/2026-08-14_1500-analysis"
+  ],
+  "case": "analyze_no_claude",
+  "files": {},
+  "rc": 0,
+  "stderr": "claude CLI not found — skipping analysis\n",
+  "stdout": "",
+  "tree": [
+    "Calls/2026-08-14_1500-analysis/meta.json",
+    "Calls/2026-08-14_1500-analysis/transcript.txt"
+  ]
+}

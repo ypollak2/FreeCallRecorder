@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "transcribe",
+    "<CALLS>/2026-08-14_1000-two-track"
+  ],
+  "case": "transcribe_missing_model",
+  "files": {},
+  "rc": 1,
+  "stderr": "model not found: <ROOT>/models/missing.bin\n",
+  "stdout": ""
+}

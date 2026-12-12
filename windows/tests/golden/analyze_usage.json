@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "analyze"
+  ],
+  "case": "analyze_usage",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage: callrec analyze <call-dir> [--force] [--include-personal]\n",
+  "stdout": ""
+}

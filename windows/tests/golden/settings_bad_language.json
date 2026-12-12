@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "settings",
+    "summary-language",
+    "Klingon"
+  ],
+  "case": "settings_bad_language",
+  "files": {},
+  "rc": 1,
+  "stderr": "unknown language: Klingon (one of: en English, he Hebrew, hi Hindi, fr French, es Spanish, it Italian, ar Arabic, zh Simplified Chinese, ja Japanese, ko Korean, de German, pt Brazilian Portuguese, ru Russian, tr Turkish, nl Dutch, pl Polish, uk Ukrainian, vi Vietnamese, id Indonesian, th Thai, bn Bengali, ta Tamil, sv Swedish, el Greek, cs Czech, ro Romanian, hu Hungarian)\n",
+  "stdout": ""
+}

@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "prune",
+    "--older-than",
+    "x7y"
+  ],
+  "case": "prune_env_dry_other",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "deleted 2019-01-01_0900-ancient\ndeleted 2019-02-01_0900-old-room\n0.6 MB reclaimed\n",
+  "tree": [
+    "Calls/INDEX.md",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

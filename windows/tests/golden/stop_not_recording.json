@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "stop"
+  ],
+  "case": "stop_not_recording",
+  "files": {},
+  "rc": 1,
+  "stderr": "not recording\n",
+  "stdout": ""
+}

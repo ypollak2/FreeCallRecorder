@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "settings",
+    "bogus"
+  ],
+  "case": "settings_bad_key",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage: callrec settings [summary-language|interface-language|call-language <language>]\n",
+  "stdout": ""
+}

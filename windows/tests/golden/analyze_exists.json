@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "analyze",
+    "<CALLS>/2026-08-14_1500-analysis"
+  ],
+  "case": "analyze_exists",
+  "files": {
+    "Calls/2026-08-14_1500-analysis/analysis.md": "# old analysis\n",
+    "calls.log": "{\"tag\": \"render-pdf\", \"argv\": [\"<ROOT>/Calls/2026-08-14_1500-analysis\", \"--lang\", \"en\"]}\n"
+  },
+  "rc": 0,
+  "stderr": "analysis.md already exists (use --force to redo): <ROOT>/Calls/2026-08-14_1500-analysis/analysis.md\n",
+  "stdout": ""
+}

@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "settings",
+    "call-language",
+    "auto"
+  ],
+  "case": "settings_set_call_auto",
+  "files": {
+    "Calls/settings.json": "{\n  \"call_language\": \"auto\"\n}\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "call-language → auto\n"
+}

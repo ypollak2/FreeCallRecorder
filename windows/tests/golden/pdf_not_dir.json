@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "pdf",
+    "<CALLS>/nope"
+  ],
+  "case": "pdf_not_dir",
+  "files": {},
+  "rc": 1,
+  "stderr": "not a call directory: <ROOT>/Calls/nope\n",
+  "stdout": ""
+}

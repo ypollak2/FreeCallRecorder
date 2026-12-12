@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "transcribe",
+    "<CALLS>/2026-08-14_1300-empty"
+  ],
+  "case": "transcribe_only_empty_track",
+  "files": {},
+  "rc": 1,
+  "stderr": "skip me.m4a (empty)\nnothing to transcribe in <ROOT>/Calls/2026-08-14_1300-empty\n",
+  "stdout": "",
+  "tree": [
+    "Calls/2026-08-14_1300-empty/me.m4a",
+    "Calls/2026-08-14_1300-empty/meta.json"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "prune"
+  ],
+  "case": "prune_env_dry",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "would delete 2019-01-01_0900-ancient\nwould delete 2019-02-01_0900-old-room\n0.6 MB reclaimable\n",
+  "tree": [
+    "Calls/2019-01-01_0900-ancient/me.m4a",
+    "Calls/2019-01-01_0900-ancient/me.wav",
+    "Calls/2019-01-01_0900-ancient/meta.json",
+    "Calls/2019-01-01_0900-ancient/them.m4a",
+    "Calls/2019-01-01_0900-ancient/transcript.txt",
+    "Calls/2019-02-01_0900-old-room/meta.json",
+    "Calls/2019-02-01_0900-old-room/room.m4a",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "prune"
+  ],
+  "case": "prune_full_default",
+  "files": {
+    "Calls/INDEX.md": "# Call index\n\n1 call(s). Newest last. Rebuild with `callrec index`.\nSee CLAUDE.md in this folder for the file layout.\n\n- `2100-01-01 09:00` · 30m · [2100-01-01_0900-future](2100-01-01_0900-future/transcript.txt) · call · _no summary_\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "deleted 2019-01-01_0900-ancient\ndeleted 2019-02-01_0900-old-room\n0.6 MB reclaimed\n",
+  "tree": [
+    "Calls/INDEX.md",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

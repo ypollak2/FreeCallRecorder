@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "index"
+  ],
+  "case": "index_empty",
+  "files": {
+    "Calls/INDEX.md": "# Call index\n\n0 call(s). Newest last. Rebuild with `callrec index`.\nSee CLAUDE.md in this folder for the file layout.\n\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "0 call(s) indexed\n"
+}

@@ -1,0 +1,25 @@
+{
+  "argv": [
+    "prune",
+    "--older-than",
+    "90d",
+    "--audio-only",
+    "--dry-run"
+  ],
+  "case": "prune_dry_audio",
+  "files": {},
+  "rc": 0,
+  "stderr": "",
+  "stdout": "would drop audio 2019-01-01_0900-ancient/them.m4a\nwould drop audio 2019-01-01_0900-ancient/me.m4a\nwould drop audio 2019-01-01_0900-ancient/me.wav\nwould drop audio 2019-02-01_0900-old-room/room.m4a\n0.6 MB reclaimable\n",
+  "tree": [
+    "Calls/2019-01-01_0900-ancient/me.m4a",
+    "Calls/2019-01-01_0900-ancient/me.wav",
+    "Calls/2019-01-01_0900-ancient/meta.json",
+    "Calls/2019-01-01_0900-ancient/them.m4a",
+    "Calls/2019-01-01_0900-ancient/transcript.txt",
+    "Calls/2019-02-01_0900-old-room/meta.json",
+    "Calls/2019-02-01_0900-old-room/room.m4a",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

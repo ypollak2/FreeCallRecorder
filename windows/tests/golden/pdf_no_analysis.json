@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "pdf",
+    "<CALLS>/2026-08-14_1500-analysis"
+  ],
+  "case": "pdf_no_analysis",
+  "files": {},
+  "rc": 0,
+  "stderr": "no analysis.md — nothing to render\n",
+  "stdout": ""
+}

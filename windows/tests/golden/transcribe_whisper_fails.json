@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "transcribe",
+    "<CALLS>/2026-08-14_1000-two-track"
+  ],
+  "case": "transcribe_whisper_fails",
+  "files": {},
+  "rc": 1,
+  "stderr": "whisper-cli failed on me\n",
+  "stdout": "",
+  "tree": [
+    "Calls/2026-08-14_1000-two-track/me.m4a",
+    "Calls/2026-08-14_1000-two-track/me.wav",
+    "Calls/2026-08-14_1000-two-track/meta.json",
+    "Calls/2026-08-14_1000-two-track/them.m4a",
+    "Calls/2026-08-14_1000-two-track/whisper-calls.log"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "prune",
+    "--older-than"
+  ],
+  "case": "prune_missing_value",
+  "files": {},
+  "rc": 1,
+  "stderr": "callrec: --older-than needs a value\n",
+  "stdout": "",
+  "tree": [
+    "Calls/2019-01-01_0900-ancient/me.m4a",
+    "Calls/2019-01-01_0900-ancient/me.wav",
+    "Calls/2019-01-01_0900-ancient/meta.json",
+    "Calls/2019-01-01_0900-ancient/them.m4a",
+    "Calls/2019-01-01_0900-ancient/transcript.txt",
+    "Calls/2019-02-01_0900-old-room/meta.json",
+    "Calls/2019-02-01_0900-old-room/room.m4a",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

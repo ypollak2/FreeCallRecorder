@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "analyze",
+    "<CALLS>/2026-08-14_1500-analysis"
+  ],
+  "case": "analyze_personal",
+  "files": {
+    "Calls/2026-08-14_1500-analysis/meta.json": "{\n  \"label\": \"2026-08-14_1500-analysis\",\n  \"mode\": \"call\",\n  \"tracks\": {\n    \"me\": \"me.m4a\",\n    \"them\": \"them.m4a\"\n  },\n  \"started_at\": \"2026-08-14T10:00:00+01:00\",\n  \"started_epoch\": 1786694400,\n  \"duration_seconds\": 1800,\n  \"callrec_version\": 2,\n  \"gist\": \"\",\n  \"languages\": {\n    \"me\": \"en\"\n  },\n  \"call_type\": \"PERSONAL\",\n  \"analyzed\": false\n}\n",
+    "calls.log": "{\"tag\": \"render-pdf\", \"argv\": [\"<ROOT>/Calls/2026-08-14_1500-analysis\", \"--lang\", \"en\"]}\n"
+  },
+  "rc": 0,
+  "stderr": "classified as PERSONAL\npersonal call — classified but not analysed (override with --include-personal)\n",
+  "stdout": ""
+}

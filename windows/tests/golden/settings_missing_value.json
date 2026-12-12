@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "settings",
+    "interface-language"
+  ],
+  "case": "settings_missing_value",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage: callrec settings interface-language <language>\n",
+  "stdout": ""
+}

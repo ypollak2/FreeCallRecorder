@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "analyse",
+    "<CALLS>/2026-08-14_1500-analysis",
+    "--force",
+    "--include-personal"
+  ],
+  "case": "analyse_spelling_timeout",
+  "files": {
+    "Calls/INDEX.md": "# Call index\n\n1 call(s). Newest last. Rebuild with `callrec index`.\nSee CLAUDE.md in this folder for the file layout.\n\n- `2026-08-14 10:00` · 30m · [2026-08-14_1500-analysis](2026-08-14_1500-analysis/transcript.txt) · call · _no summary_\n",
+    "calls.log": "{\"tag\": \"analyze-call\", \"argv\": [\"<ROOT>/Calls/2026-08-14_1500-analysis\", \"--lang\", \"English\", \"--timeout\", \"77\", \"--force\", \"--include-personal\"]}\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": ""
+}

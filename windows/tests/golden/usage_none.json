@@ -1,0 +1,8 @@
+{
+  "argv": [],
+  "case": "usage_none",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage:\n  callrec start [-r] [label]   record a call (-r = in-person, mic only)\n  callrec stop                 stop, transcribe, merge, index\n  callrec transcribe <dir>     re-transcribe an existing call folder\n  callrec analyze <dir>        classify, then points, action items, sentiment (Claude)\n  callrec pdf <dir>            render analysis.md as analysis.pdf (offline)\n  callrec settings [key value] summary-language / interface-language / call-language\n  callrec status               recording? is the output device stuck?\n  callrec fix-audio            recover after a crash (restores output device)\n  callrec index                rebuild ~/Calls/INDEX.md\n  callrec prune [--older-than 90d] [--audio-only] [--dry-run]\n",
+  "stdout": ""
+}

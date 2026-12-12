@@ -18,6 +18,7 @@ import argparse
 import html
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -29,6 +30,19 @@ BROWSERS = (
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
     "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
 )
+
+
+def windows_browsers(env):
+    """Where Edge, Chrome and Brave install on Windows. Edge first: it ships with Windows."""
+    roots = [env.get(k) for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    rels = (r"Microsoft\Edge\Application\msedge.exe",
+            r"Google\Chrome\Application\chrome.exe",
+            r"BraveSoftware\Brave-Browser\Application\brave.exe")
+    return tuple(root + "\\" + rel for rel in rels for root in roots if root)
+
+
+if os.name == "nt":
+    BROWSERS = windows_browsers(os.environ)
 
 STRINGS = os.environ.get("CALLREC_STRINGS") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "callrec-strings.json")
@@ -306,14 +320,30 @@ def find_browser():
     return next((b for b in BROWSERS if os.access(b, os.X_OK)), None)
 
 
+def browser_profile():
+    """A throwaway browser profile -- never touch the user's own."""
+    if os.name == "nt" and sys.version_info >= (3, 10):
+        # ponytail: Edge on Windows can still hold a file in the profile for a moment after it
+        # exits; failing the cleanup would turn a good PDF into an exception.
+        return tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    return tempfile.TemporaryDirectory()
+
+
+def file_url(path):
+    if os.name == "nt":
+        # "file://" + a C:\ path is not a URL; as_uri() gives file:///C:/... escaped
+        return pathlib.Path(path).as_uri()
+    return "file://" + path
+
+
 def print_pdf(browser, html_path, pdf_path, timeout=90):
-    with tempfile.TemporaryDirectory() as profile:     # never touch the user's profile
+    with browser_profile() as profile:
         try:
             subprocess.run(
                 [browser, "--headless=new", "--disable-gpu", "--no-first-run",
                  "--no-default-browser-check", f"--user-data-dir={profile}",
                  "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}",
-                 "file://" + html_path],
+                 file_url(html_path)],
                 capture_output=True, timeout=timeout, check=False)
         except (OSError, subprocess.TimeoutExpired) as e:
             print(f"browser failed: {e}", file=sys.stderr)

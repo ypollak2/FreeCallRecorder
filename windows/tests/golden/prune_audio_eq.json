@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "prune",
+    "--older-than=7d",
+    "--audio-only"
+  ],
+  "case": "prune_audio_eq",
+  "files": {
+    "Calls/INDEX.md": "# Call index\n\n3 call(s). Newest last. Rebuild with `callrec index`.\nSee CLAUDE.md in this folder for the file layout.\n\n- `2019-01-01 09:00` · 30m · [2019-01-01_0900-ancient](2019-01-01_0900-ancient/transcript.txt) · call · _no summary_\n- `2019-02-01 09:00` · 30m · [2019-02-01_0900-old-room](2019-02-01_0900-old-room/transcript.txt) · room · _no summary_\n- `2100-01-01 09:00` · 30m · [2100-01-01_0900-future](2100-01-01_0900-future/transcript.txt) · call · _no summary_\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "dropped audio 2019-01-01_0900-ancient/them.m4a\ndropped audio 2019-01-01_0900-ancient/me.m4a\ndropped audio 2019-01-01_0900-ancient/me.wav\ndropped audio 2019-02-01_0900-old-room/room.m4a\n0.6 MB reclaimed\n",
+  "tree": [
+    "Calls/INDEX.md",
+    "Calls/2019-01-01_0900-ancient/meta.json",
+    "Calls/2019-01-01_0900-ancient/transcript.txt",
+    "Calls/2019-02-01_0900-old-room/meta.json",
+    "Calls/2100-01-01_0900-future/me.m4a",
+    "Calls/2100-01-01_0900-future/meta.json"
+  ]
+}

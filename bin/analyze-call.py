@@ -190,6 +190,23 @@ def read_meta(path):
         return {}
 
 
+def claude_argv():
+    """The command that runs Claude Code: $CALLREC_CLAUDE_CMD (a JSON list), else `claude`.
+
+    ponytail: on Windows `claude` is often an npm `.cmd` shim, which subprocess cannot run
+    without cmd.exe -- and cmd.exe mangles a multi-line prompt. The Windows CLI resolves the
+    real program (claude.exe, or node + cli.js) and hands it over here. Read at call time;
+    unset or malformed means plain `claude`, exactly as before.
+    """
+    try:
+        cmd = json.loads(os.environ.get("CALLREC_CLAUDE_CMD") or "null")
+    except ValueError:
+        cmd = None
+    if isinstance(cmd, list) and cmd and all(isinstance(c, str) and c for c in cmd):
+        return cmd
+    return ["claude"]
+
+
 def run_claude(prompt, stdin_text, timeout):
     """One `claude -p` call. Returns stdout, or None on any failure at all.
 
@@ -198,7 +215,7 @@ def run_claude(prompt, stdin_text, timeout):
     """
     try:
         p = subprocess.run(
-            ["claude", "-p", prompt],
+            claude_argv() + ["-p", prompt],
             input=stdin_text, capture_output=True, text=True, timeout=timeout,
         )
     except FileNotFoundError:

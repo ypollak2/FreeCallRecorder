@@ -1,0 +1,25 @@
+{
+  "argv": [
+    "transcribe",
+    "<CALLS>/2026-08-14_1000-two-track"
+  ],
+  "case": "transcribe_two_tracks",
+  "files": {
+    "Calls/2026-08-14_1000-two-track/meta.json": "{\n  \"label\": \"2026-08-14_1000-two-track\",\n  \"mode\": \"call\",\n  \"tracks\": {\n    \"me\": \"me.m4a\",\n    \"them\": \"them.m4a\"\n  },\n  \"started_at\": \"2026-08-14T10:00:00+01:00\",\n  \"started_epoch\": 1786694400,\n  \"duration_seconds\": 1800,\n  \"callrec_version\": 2,\n  \"gist\": \"\",\n  \"languages\": {\n    \"me\": \"en\",\n    \"them\": \"en\"\n  },\n  \"turns\": 2,\n  \"bleed_segments_dropped\": 0\n}\n",
+    "Calls/2026-08-14_1000-two-track/transcript.txt": "[00:00:00] Me: Hello from my side of the call.\n[00:00:06] Them: And this is the far side answering.\n",
+    "Calls/INDEX.md": "# Call index\n\n1 call(s). Newest last. Rebuild with `callrec index`.\nSee CLAUDE.md in this folder for the file layout.\n\n- `2026-08-14 10:00` · 30m · [2026-08-14_1000-two-track](2026-08-14_1000-two-track/transcript.txt) · call · _no summary_\n"
+  },
+  "rc": 0,
+  "stderr": "",
+  "stdout": "2 turns, 0 bleed segments dropped, languages: me=en, them=en\ntranscript → <ROOT>/Calls/2026-08-14_1000-two-track/transcript.txt\nindexed → <ROOT>/Calls/INDEX.md\n",
+  "tree": [
+    "Calls/INDEX.md",
+    "Calls/2026-08-14_1000-two-track/me.json",
+    "Calls/2026-08-14_1000-two-track/me.m4a",
+    "Calls/2026-08-14_1000-two-track/meta.json",
+    "Calls/2026-08-14_1000-two-track/them.json",
+    "Calls/2026-08-14_1000-two-track/them.m4a",
+    "Calls/2026-08-14_1000-two-track/transcript.txt",
+    "Calls/2026-08-14_1000-two-track/whisper-calls.log"
+  ]
+}

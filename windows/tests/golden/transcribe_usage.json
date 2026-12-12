@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "transcribe"
+  ],
+  "case": "transcribe_usage",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage: callrec transcribe <call-dir>\n",
+  "stdout": ""
+}

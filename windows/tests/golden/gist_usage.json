@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "gist"
+  ],
+  "case": "gist_usage",
+  "files": {},
+  "rc": 1,
+  "stderr": "usage: callrec gist <call-dir>\n",
+  "stdout": ""
+}
