@@ -157,7 +157,10 @@ def capture(argv, default):
     try:
         p = winplatform.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL)
-        text = p.stdout.decode("utf-8", "replace")
+        # ponytail: the shared modules print through Python text mode, which is CRLF on
+        # Windows; bash's $(...) never sees a \r on the Mac, so drop it here ("English\r" once
+        # reached the analysis prompt).
+        text = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
         if p.returncode != 0:
             text += default + "\n"
     except OSError:
@@ -678,7 +681,7 @@ def cmd_gist(args):
     p = winplatform.run(PY + [CLEAN], input=raw, stdout=subprocess.PIPE)
     if p.returncode != 0:
         raise Die(p.returncode)
-    g = p.stdout.decode("utf-8", "replace").rstrip("\n")
+    g = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").rstrip("\n")
     meta_set(calldir, f"gist={g}")
     if g:
         out(f"gist → {g}")

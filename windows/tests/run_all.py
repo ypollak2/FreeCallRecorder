@@ -69,6 +69,13 @@ def run_mac_suites():
 
 
 def main():
+    # ponytail: a Windows console/CI pipe is cp1252; one "→" in a failure message crashed the
+    # runner itself (first CI run) and hid every result.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     results = run_windows_suites() + run_mac_suites()
     print("\n" + "=" * 72)
     print(f"{'suite':<34}{'ran':>6}{'fail':>6}{'err':>6}{'skip':>6}{'secs':>8}")
