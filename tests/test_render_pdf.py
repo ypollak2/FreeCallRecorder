@@ -168,7 +168,9 @@ class MainTest(unittest.TestCase):
         try:
             with open(os.path.join(self.d, "meta.json"), "w") as f:
                 json.dump({"label": "t", "analysis_language": "Hebrew"}, f)
-            os.environ["CALLREC_PDF_BROWSER"] = "/usr/bin/true"
+            # any executable will do: print_pdf is stubbed, it never runs. sys.executable, not
+            # /usr/bin/true, which does not exist on Windows (find_browser -> None, no page)
+            os.environ["CALLREC_PDF_BROWSER"] = sys.executable
             sys.argv = ["render-pdf.py", self.d, "--lang", "en"]
             rp.main()
         finally:

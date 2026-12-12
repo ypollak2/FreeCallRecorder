@@ -38,8 +38,22 @@ OVERRIDE = {"whisper-cli": "CALLREC_WHISPER_CMD", "ollama": "CALLREC_OLLAMA_CMD"
             "claude": "CALLREC_CLAUDE_CMD"}
 
 
+def fake_python():
+    """The interpreter the fake tools run under.
+
+    ponytail: a Windows venv's python.exe is a launcher that runs the real interpreter as ITS
+    child, so a fake started through it reported the launcher as its parent instead of the
+    callrec that ran it (marker test, CI run 49010865330). The real whisper-cli.exe has no such
+    hop; the base interpreter matches that. The fakes are stdlib-only, so no venv is needed."""
+    if os.name == "nt" and sys.prefix != sys.base_prefix:
+        base = getattr(sys, "_base_executable", "")
+        if base and os.path.isfile(base):
+            return base
+    return sys.executable
+
+
 def fake_argv(script):
-    return [sys.executable, os.path.join(FAKES, script)]
+    return [fake_python(), os.path.join(FAKES, script)]
 
 
 def real_tool(name):

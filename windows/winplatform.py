@@ -13,6 +13,7 @@ import base64
 import html
 import json
 import os
+import posixpath
 import shutil
 import signal
 import subprocess
@@ -51,16 +52,44 @@ def no_window_kwargs(is_nt=None):
     return {}
 
 
+STD_STREAMS = (("stdin", 0), ("stdout", 1), ("stderr", 2))
+
+
+def inherit_std_kwargs(kw, is_nt=None):
+    """On Windows, name our own stdin/stdout/stderr explicitly when the caller left all three
+    to inheritance.
+
+    ponytail: CREATE_NO_WINDOW gives the child a console of its own. Without
+    STARTF_USESTDHANDLES (which subprocess sets only when at least one stream is given), the
+    child's std handles are that hidden console's -- everything a shared module printed
+    ("classified as WORK", "2 turns, ...", settings output) vanished instead of reaching our
+    pipe or terminal (CI run 49010865330). Under pythonw there are no valid fds; then nothing
+    is changed and the output goes nowhere, as before.
+    """
+    if not (IS_NT if is_nt is None else is_nt):
+        return kw
+    if any(kw.get(name) is not None for name, _ in STD_STREAMS) or \
+            kw.get("input") is not None or kw.get("capture_output"):
+        return kw
+    for name, fd in STD_STREAMS:
+        try:
+            os.fstat(fd)
+        except OSError:
+            continue
+        kw[name] = fd
+    return kw
+
+
 def run(argv, **kw):
     """subprocess.run with the no-window flag on Windows."""
     kw.update(no_window_kwargs())
-    return subprocess.run(argv, **kw)
+    return subprocess.run(argv, **inherit_std_kwargs(kw))
 
 
 def popen(argv, **kw):
     """subprocess.Popen with the no-window flag on Windows."""
     kw.update(no_window_kwargs())
-    return subprocess.Popen(argv, **kw)
+    return subprocess.Popen(argv, **inherit_std_kwargs(kw))
 
 
 def detached_flag_sets(is_nt=None):
@@ -312,7 +341,8 @@ def augmented_path(path, home, localappdata=None, is_nt=None):
         norm = {os.path.normcase(p) for p in parts}
         front = [d for d in tool_dirs(home, localappdata) if os.path.normcase(d) not in norm]
         return sep.join(front + parts)
-    local = os.path.join(home, ".local", "bin")
+    # ponytail: posixpath, not os.path -- is_nt=False must give a POSIX PATH on any host
+    local = posixpath.join(home, ".local", "bin")
     if local not in parts:
         parts.append(local)
     return sep.join(parts)

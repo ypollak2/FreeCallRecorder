@@ -63,7 +63,10 @@ def run_mac_suites():
         if p.returncode != 0 and fails + errs == 0:
             errs = 1               # crashed before unittest could report: count it
         print(f"\n== tests/{name} (rc {p.returncode})")
-        print("\n".join(text.rstrip().splitlines()[-4:]))
+        # ponytail: a failing suite prints everything -- the 4-line tail hid the traceback of
+        # test_render_pdf's one error on CI (run 49010865330)
+        lines = text.rstrip().splitlines()
+        print("\n".join(lines if p.returncode != 0 else lines[-4:]))
         results.append(("tests/" + name, ran, fails, errs, skips, time.monotonic() - t))
     return results
 

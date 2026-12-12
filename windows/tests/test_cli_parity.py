@@ -12,6 +12,7 @@ Plus slug (extracted from bin/callrec's text, never via `start`), meta_set coerc
 defaults, and the missing-ffmpeg refusal.
 """
 
+import itertools
 import json
 import os
 import re
@@ -44,7 +45,29 @@ def run_bash(c):
         tmp.cleanup()
 
 
+AUDIO_LINE = re.compile(r"^(?:would drop|dropped) audio (.+)/[^/]*$")
+
+
+def listdir_order_free(text):
+    """prune's "(would drop|dropped) audio <call>/<file>" lines, sorted within one call.
+
+    ponytail: bin/callrec lists a call's files with a bare os.listdir(), whose order is the
+    filesystem's: APFS gave them.m4a, me.m4a, me.wav (the golden); NTFS gives name order
+    (CI run 49010865330). Only that order is undefined -- the order of the calls (a sorted
+    listdir) still has to match, so lines never move across a call boundary."""
+    if not text:
+        return text
+    def call_of(line):
+        m = AUDIO_LINE.match(line)
+        return ("audio", m.group(1)) if m else ("other", line)
+    out = []
+    for (kind, _), group in itertools.groupby(text.split("\n"), key=call_of):
+        out += sorted(group) if kind == "audio" else list(group)
+    return "\n".join(out)
+
+
 def comparable(res):
+    res = dict(res, stdout=listdir_order_free(res.get("stdout")))
     return {k: res.get(k) for k in ("rc", "stdout", "stderr", "files", "tree")}
 
 

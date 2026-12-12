@@ -208,6 +208,39 @@ class CreationFlagsTest(unittest.TestCase):
             bare = re.findall(r"subprocess\.(run|Popen|call|check_call|check_output)\(", src)
             self.assertEqual(bare, [], name)
 
+    def test_inherited_streams_are_named_explicitly_on_windows(self):
+        # CREATE_NO_WINDOW + no STARTF_USESTDHANDLES = the child prints into a hidden console
+        def is_open(fd):
+            try:
+                os.fstat(fd)
+                return True
+            except OSError:
+                return False
+        # a stream the runner itself lacks (a CI step with no stdin) is left alone, not named
+        want = {k: fd for k, fd in wp.STD_STREAMS if is_open(fd)}
+        self.assertIn("stdout", want)
+        kw = wp.inherit_std_kwargs({"creationflags": 1}, is_nt=True)
+        self.assertEqual({k: kw[k] for k in ("stdin", "stdout", "stderr") if k in kw}, want)
+        self.assertEqual(kw["creationflags"], 1)
+        self.assertEqual(wp.inherit_std_kwargs({}, is_nt=False), {})
+        given = {"stdout": subprocess.PIPE}
+        self.assertEqual(wp.inherit_std_kwargs(dict(given), is_nt=True), given)
+        self.assertEqual(wp.inherit_std_kwargs({"input": b"x"}, is_nt=True), {"input": b"x"})
+        self.assertEqual(wp.inherit_std_kwargs({"capture_output": True}, is_nt=True),
+                         {"capture_output": True})
+
+    def test_a_child_run_through_the_helper_prints_into_our_stdout(self):
+        """What callrec_win.call() relies on: a child that inherits our streams is heard."""
+        code = ("import json, subprocess, sys; sys.path.insert(0, sys.argv[1]); "
+                "import winplatform as wp; "
+                "sys.exit(wp.run([sys.executable, '-c', "
+                "'import sys; print(\"to-out\"); print(\"to-err\", file=sys.stderr)']).returncode)")
+        p = subprocess.run([sys.executable, "-c", code, helpers.WIN],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.decode().split(), ["to-out"])
+        self.assertEqual(p.stderr.decode().split(), ["to-err"])
+
     @unittest.skipUnless(helpers.IS_NT, "Windows only")
     def test_breakaway_fallback_really_starts_a_process(self):
         tmp = helpers.TempRoot()
