@@ -224,7 +224,15 @@ jobs:
 
           foreach ($p in $allow) {
             "allow out: $p"
-            $null = New-NetFirewallRule -Group $group -DisplayName "callrec-ci allow $p" -Direction Outbound -Action Allow -Program $p
+            # ponytail: a short-lived provisioning helper (seen: Temp\provjobd.exe<digits>, run
+            # 49032095217) can own a connection and be gone, or have a name the firewall rejects
+            # ("The parameter is incorrect"). Only the runner's own processes must get a rule.
+            try {
+              $null = New-NetFirewallRule -Group $group -DisplayName "callrec-ci allow $p" -Direction Outbound -Action Allow -Program $p -ErrorAction Stop
+            } catch {
+              if ($p -like '*\Runner.*.exe') { throw }
+              "  skipped (no rule possible: $($_.Exception.Message.Trim()))"
+            }
           }
           foreach ($proto in 'UDP', 'TCP') {
             $null = New-NetFirewallRule -Group $group -DisplayName "callrec-ci allow DNS $proto" -Direction Outbound -Action Allow `
