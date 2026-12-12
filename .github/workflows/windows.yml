@@ -1,0 +1,155 @@
+# FreeCallRecorder on Windows: install the way a user does (windows\install.cmd), then prove
+# the installed product works -- unit suites, real whisper on committed speech, the
+# start/status/stop lifecycle, Git Bash, and a real Edge PDF.
+#
+# Runners have no sound devices, so recording uses the `file` audio backend (it streams the
+# committed fixtures in real time); live mic + loopback is proven on a real PC
+# (WINDOWS-TEST.md). Gist and analysis are off everywhere: nothing here talks to ollama or
+# claude. Every assertion lives in windows/tests/ci_checks.py, which prints what it found and
+# exits 1 on the first thing that is wrong.
+
+name: windows
+
+on:
+  push:
+    branches: [windows-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: cmd
+    env:
+      CI_OUT: ${{ github.workspace }}\ci-out
+      CHECKS: ${{ github.workspace }}\windows\tests\ci_checks.py
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Paths this job writes to
+        run: |
+          if not exist "%CI_OUT%" mkdir "%CI_OUT%"
+          echo USERPROFILE=%USERPROFILE%
+          echo LOCALAPPDATA=%LOCALAPPDATA%
+          echo STARTUP_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\FreeCallRecorder.lnk>> "%GITHUB_ENV%"
+
+      # ------------------------------------------------------------------ install, three times
+
+      - name: install.cmd -CI (first run)
+        run: |
+          call windows\install.cmd -CI > "%CI_OUT%\install-1.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%CI_OUT%\install-1.log"
+          if not "%RC%"=="0" (echo install.cmd exited %RC% & exit /b 1)
+
+      - name: Check the first install
+        run: |
+          python -X utf8 "%CHECKS%" install-log "%CI_OUT%\install-1.log" first || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%STARTUP_LNK%" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%APPDATA%\Microsoft\Windows\Start Menu\Programs\FreeCallRecorder.lnk" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\Calls\CLAUDE.md" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\Calls\INDEX.md" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\.claude\skills\calls\SKILL.md" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\bin\callrec.cmd" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\bin\callrec" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\bin\tray.py" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\.cache\whisper\ggml-tiny.bin" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%USERPROFILE%\.cache\whisper\ggml-silero-v5.1.2.bin" || exit /b 1
+          python -X utf8 "%CHECKS%" absent "%USERPROFILE%\.cache\whisper\ggml-large-v3-turbo.bin" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%LOCALAPPDATA%\FreeCallRecorder\whisper\whisper-cli.exe" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%LOCALAPPDATA%\FreeCallRecorder\ffmpeg\bin\ffmpeg.exe" || exit /b 1
+          reg query HKCU\Environment /v CALLREC_MODEL || (echo installer did not set CALLREC_MODEL & exit /b 1)
+          reg query HKCU\Environment /v Path | "%SystemRoot%\System32\find.exe" /i "%USERPROFILE%\bin" || (echo user PATH lacks %USERPROFILE%\bin & exit /b 1)
+
+      - name: install.cmd -CI (second run must change nothing)
+        run: |
+          call windows\install.cmd -CI > "%CI_OUT%\install-2.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%CI_OUT%\install-2.log"
+          if not "%RC%"=="0" (echo install.cmd exited %RC% & exit /b 1)
+          python -X utf8 "%CHECKS%" install-log "%CI_OUT%\install-2.log" again || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%STARTUP_LNK%" || exit /b 1
+
+      - name: install.cmd -CI with CALLREC_NO_LOGIN_ITEM=1 adds no Startup shortcut
+        env:
+          CALLREC_NO_LOGIN_ITEM: "1"
+        run: |
+          del "%STARTUP_LNK%" || exit /b 1
+          python -X utf8 "%CHECKS%" absent "%STARTUP_LNK%" || exit /b 1
+          call windows\install.cmd -CI > "%CI_OUT%\install-3-no-login.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%CI_OUT%\install-3-no-login.log"
+          if not "%RC%"=="0" (echo install.cmd exited %RC% & exit /b 1)
+          python -X utf8 "%CHECKS%" install-log "%CI_OUT%\install-3-no-login.log" no-login || exit /b 1
+          python -X utf8 "%CHECKS%" absent "%STARTUP_LNK%" || exit /b 1
+
+      # ------------------------------------------------------------------ test suites
+      # (before CALLREC_MODEL and ~\bin reach the job environment: the suites build their own)
+
+      - name: All unit suites (windows/tests/run_all.py, incl. the 5 Mac suites and CLI goldens)
+        run: |
+          "%LOCALAPPDATA%\FreeCallRecorder\venv\Scripts\python.exe" windows\tests\run_all.py > "%CI_OUT%\run_all.log" 2>&1
+          set RC=%ERRORLEVEL%
+          type "%CI_OUT%\run_all.log"
+          if not "%RC%"=="0" (echo run_all.py exited %RC% & exit /b 1)
+
+      # A fresh PATH / user variable is not visible to later steps of the same job; hand them
+      # over the GitHub way. The values are the ones the installer just wrote.
+      - name: Expose the installed callrec to later steps
+        run: |
+          echo %USERPROFILE%\bin>> "%GITHUB_PATH%"
+          echo CALLREC_MODEL=%USERPROFILE%\.cache\whisper\ggml-tiny.bin>> "%GITHUB_ENV%"
+
+      # ------------------------------------------------------------------ the installed product
+
+      - name: Real whisper on the fixtures (callrec.cmd transcribe)
+        run: python -X utf8 "%CHECKS%" transcribe --cli "%USERPROFILE%\bin\callrec.cmd" --calls "%CI_OUT%\calls"
+
+      - name: Real whisper on the fixtures, non-ASCII CALLREC_DIR
+        env:
+          CALLS_HE: ${{ github.workspace }}\ci-out\שיחות calls
+        run: python -X utf8 "%CHECKS%" transcribe --cli "%USERPROFILE%\bin\callrec.cmd" --calls "%CALLS_HE%"
+
+      - name: Lifecycle start / status / stop through callrec.cmd (file audio backend)
+        run: python -X utf8 "%CHECKS%" lifecycle --cli "%USERPROFILE%\bin\callrec.cmd" --calls "%CI_OUT%\lifecycle" --state "%CI_OUT%\lifecycle-state"
+
+      - name: Git Bash runs callrec (E18)
+        shell: bash
+        run: |
+          type -a callrec
+          if ! out=$(bash -c "callrec status" 2>&1); then
+            echo "bash -c \"callrec status\" failed:"
+            echo "$out"
+            exit 1
+          fi
+          echo "$out"
+          # Python on Windows ends lines with CRLF even into a pipe; bash keeps the \r
+          first=$(printf '%s\n' "$out" | head -n 1 | tr -d '\r')
+          if [ "$first" != "idle" ]; then
+            echo "expected the first line to be 'idle', got '$first'"
+            exit 1
+          fi
+
+      - name: PDF through real Edge (callrec.cmd pdf)
+        run: python -X utf8 "%CHECKS%" pdf --cli "%USERPROFILE%\bin\callrec.cmd" --calls "%CI_OUT%\pdf"
+
+      # ------------------------------------------------------------------ evidence
+
+      - name: Upload logs and transcripts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-ci-out
+          path: ci-out/
+          if-no-files-found: warn

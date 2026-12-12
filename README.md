@@ -65,6 +65,42 @@ your login items.
 | Chrome, Chromium, Edge or Brave | Printing the summary PDF, locally |
 | [Ollama](https://ollama.com) with a small model *(optional)* | A one-line gist per call in the index |
 
+## 🪟 Windows
+
+Windows 10 (1803 or later) or 11 on an x64 PC. Double-click `windows\install.cmd`, or:
+
+```bat
+git clone https://github.com/ypollak2/FreeCallRecorder.git
+cd FreeCallRecorder && windows\install.cmd
+```
+
+The installer is safe to re-run and needs no admin rights. It finds a 64-bit Python 3.9–3.13
+(or installs Python 3.12 for you only, with winget or from python.org), makes a private venv in
+`%LOCALAPPDATA%\FreeCallRecorder` with the pinned packages from `windows\requirements.txt`,
+downloads ffmpeg and a pinned, checksum-verified whisper.cpp build, the same speech and VAD
+models as the Mac (~1.6 GB, once, into `%USERPROFILE%\.cache\whisper`), puts `callrec` in
+`%USERPROFILE%\bin` (for cmd, PowerShell and Git Bash) and on your PATH, creates
+`%USERPROFILE%\Calls` with its `CLAUDE.md`, installs the Claude Code skill, and adds the tray app
+to the Start menu and to Startup (`CALLREC_NO_LOGIN_ITEM=1` skips Startup). A PC without the
+Microsoft Visual C++ runtime gets it too, which is the one step that asks for permission.
+
+Recordings, transcripts, summaries, the index, the 27 languages and every `callrec` command are
+the same as on the Mac. What differs:
+
+| On the Mac | On Windows |
+|---|---|
+| BlackHole driver + *Call Capture* device; output switched during a call | Nothing to install or switch: **WASAPI loopback** records whatever plays on the default output |
+| Volume keys dead while recording | Volume keys keep working |
+| Menu bar dot | **Tray icon** (same menu; the timer is in its tooltip). Windows 11 may hide it behind `^` — drag it onto the taskbar |
+| `callrec fix-audio` restores the output device | Clears stale recorder state and reports the output device (nothing was switched) |
+| `callrec status` warns when the output is stuck | Last line: `output device → <name> (loopback ok)` |
+| Mic permission prompt | *Settings › Privacy & security › Microphone › Let desktop apps access your microphone* must be on; `callrec stop` warns when a track got no sound |
+| Notifications | Windows toasts |
+
+The far side is whatever plays on your **default** output. If a call app sends audio to a
+different device, set `CALLREC_LOOPBACK_DEV` to part of that device's name. Windows on ARM is
+not supported yet (the capture library has no ARM64 build).
+
 ## ✨ What you get
 
 | | |

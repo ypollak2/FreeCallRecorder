@@ -1,0 +1,23 @@
+# FreeCallRecorder for Windows -- Python packages for the recorder and the tray app.
+# install.ps1 installs these into %LOCALAPPDATA%\FreeCallRecorder\venv. Exact pins: a new
+# release of any of them can change device or tray behaviour under a working install.
+# The CLI itself is stdlib only; these are imported lazily, on Windows only.
+#
+# Pillow 13 and pycaw 20260926+ need Python 3.10/3.11+; the installer accepts 3.9-3.13 x64,
+# so the older Pythons get the last release that still supports them.
+
+# WASAPI mic + loopback capture (PortAudio fork; wheels for CPython 3.9-3.13 x64, no ARM64)
+PyAudioWPatch==0.2.12.9
+
+# tray icon and its drawn states
+pystray==0.19.5
+six==1.17.0
+Pillow==13.0.0; python_version >= "3.11"
+Pillow==12.3.0; python_version == "3.10"
+Pillow==11.3.0; python_version < "3.10"
+
+# speaker volume and the default output device name (IAudioEndpointVolume)
+pycaw==20260927; python_version >= "3.10"
+pycaw==20260921; python_version < "3.10"
+comtypes==1.5.0
+psutil==7.2.2
