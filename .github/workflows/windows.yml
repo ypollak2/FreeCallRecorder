@@ -82,9 +82,22 @@ jobs:
           python -X utf8 "%CHECKS%" install-log "%CI_OUT%\install-2.log" again || exit /b 1
           python -X utf8 "%CHECKS%" exists "%STARTUP_LNK%" || exit /b 1
 
-      - name: install.cmd -CI with CALLREC_NO_LOGIN_ITEM=1 adds no Startup shortcut
+      - name: Tray shortcuts start pythonw (no console window behind the icon, E22)
+        shell: pwsh
+        run: |
+          $sh = New-Object -ComObject WScript.Shell
+          foreach ($lnk in @($env:STARTUP_LNK, (Join-Path ([Environment]::GetFolderPath('Programs')) 'FreeCallRecorder.lnk'))) {
+            $s = $sh.CreateShortcut($lnk)
+            "$lnk -> $($s.TargetPath) $($s.Arguments)"
+            if ((Split-Path $s.TargetPath -Leaf) -ne 'pythonw.exe') { throw "tray shortcut does not start pythonw.exe: $lnk" }
+            if ($s.Arguments -notlike '*tray.py*') { throw "tray shortcut does not run tray.py: $lnk" }
+          }
+          'OK both tray shortcuts start pythonw.exe tray.py'
+
+      - name: install.cmd -CI with CALLREC_NO_LOGIN_ITEM=1 adds no Startup shortcut; CALLREC_DIR is honoured (E21)
         env:
           CALLREC_NO_LOGIN_ITEM: "1"
+          CALLREC_DIR: ${{ github.workspace }}\ci-out\Calls-custom
         run: |
           del "%STARTUP_LNK%" || exit /b 1
           python -X utf8 "%CHECKS%" absent "%STARTUP_LNK%" || exit /b 1
@@ -94,6 +107,8 @@ jobs:
           if not "%RC%"=="0" (echo install.cmd exited %RC% & exit /b 1)
           python -X utf8 "%CHECKS%" install-log "%CI_OUT%\install-3-no-login.log" no-login || exit /b 1
           python -X utf8 "%CHECKS%" absent "%STARTUP_LNK%" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%CALLREC_DIR%\CLAUDE.md" || exit /b 1
+          python -X utf8 "%CHECKS%" exists "%CALLREC_DIR%\INDEX.md" || exit /b 1
 
       # ------------------------------------------------------------------ test suites
       # (before CALLREC_MODEL and ~\bin reach the job environment: the suites build their own)
